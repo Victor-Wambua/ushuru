@@ -35,7 +35,7 @@ export const HOME = 'Pay a market stall fee, or check a receipt';
  * database engine (loaded on demand) has started and the sample data is seeded.
  */
 export async function freshDemo(page: Page): Promise<void> {
-  await page.goto('/#/signin');
+  await page.goto('/#/pay');
   await page.waitForFunction(
     () => performance.getEntriesByName('ush:data-ready').length > 0,
     null,
