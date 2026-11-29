@@ -74,9 +74,11 @@ export const S = {
     title: 'Pay a market stall fee, or check a receipt',
     lead: 'Traders pay the daily fee by M-Pesa prompt and get a receipt with a code anyone can check. County staff sign in to collect, bank and report.',
     payTitle: 'Pay a stall fee',
-    payBody: 'Enter the market and stall number. You see the fee before anything is sent to your phone.',
+    payBody:
+      'Enter the market and stall number. You see the fee before anything is sent to your phone.',
     verifyTitle: 'Check a receipt',
-    verifyBody: 'Enter the code on a receipt, or scan its QR code. You see whether it is real, with no personal details.',
+    verifyBody:
+      'Enter the code on a receipt, or scan its QR code. You see whether it is real, with no personal details.',
     staffTitle: 'County staff',
     staffBody: 'Collectors, supervisors, revenue officers and auditors sign in here.',
     what: 'What this demo does',
@@ -99,7 +101,8 @@ export const S = {
     pinIs: 'The demo PIN is',
     locked: 'You were signed out after a few minutes of no activity. Sign in again.',
     signedOut: 'You are signed out.',
-    notLegal: 'This is a demo of a design. It is not legal advice, and it is not a real county system.',
+    notLegal:
+      'This is a demo of a design. It is not legal advice, and it is not a real county system.',
     accounts: 'Demo accounts',
   },
   errors: {
@@ -133,7 +136,8 @@ export const S = {
       `Stall ${no}, ${section}${initial ? `. Registered to a trader whose name starts with ${initial}.` : '.'}`,
     initialNote: 'If that is not you, check the stall number before you pay.',
     choose: 'What are you paying for?',
-    covers: (from: string, to: string, days: number) => (days === 1 ? `Covers ${from}` : `Covers ${days} market days, ${from} to ${to}`),
+    covers: (from: string, to: string, days: number) =>
+      days === 1 ? `Covers ${from}` : `Covers ${days} market days, ${from} to ${to}`,
     notAvailable: 'Not available',
     phone: 'Phone to send the prompt to',
     phoneHint: 'Your own Safaricom number. We keep only a masked copy.',
@@ -141,9 +145,11 @@ export const S = {
     simulator: 'In-browser simulator',
     simulatorHint: 'Instant, no network. You choose how the pretend trader answers.',
     gateway: 'Mock M-Pesa gateway',
-    gatewayHint: 'The owner’s mock gateway on the internet. No real money. Up to KES 1,000 a payment.',
+    gatewayHint:
+      'The owner’s mock gateway on the internet. No real money. Up to KES 1,000 a payment.',
     sandbox: 'Safaricom sandbox (real prompt)',
-    sandboxHint: 'Sends a real prompt to the number you enter. A flat KES 1 test, kept out of the fee total.',
+    sandboxHint:
+      'Sends a real prompt to the number you enter. A flat KES 1 test, kept out of the fee total.',
     sandboxAck:
       'This sends a real prompt to the number I enter. I will use only my own number. Whether approving it debits a real wallet has not been checked.',
     outcome: 'How the pretend trader answers',
@@ -190,22 +196,30 @@ export const S = {
     issued: 'Issued',
     number: 'Receipt number',
     kind: 'Type',
-    channels: { mpesa: 'M-Pesa', cash: 'Cash', credit: 'Credit held for the stall', test: 'Sandbox test' } as Record<string, string>,
+    channels: {
+      mpesa: 'M-Pesa',
+      cash: 'Cash',
+      credit: 'Credit held for the stall',
+      test: 'Sandbox test',
+    } as Record<string, string>,
     movedTo: (no: string) => `It was replaced by receipt ${no}.`,
     corrects: (no: string) => `This receipt replaces ${no}, which was issued for the wrong stall.`,
     noPersonal: 'This page shows no name or phone number, on purpose.',
     report: 'Something is wrong with this receipt',
-    reportHint: 'Say what is wrong in a few words. A revenue officer will look. Do not write phone numbers or ID numbers.',
+    reportHint:
+      'Say what is wrong in a few words. A revenue officer will look. Do not write phone numbers or ID numbers.',
     reportLabel: 'What is wrong?',
     reportSend: 'Send to the market office',
     reportDone: 'Thank you. A revenue officer will look at this. Nothing has changed yet.',
-    scanNote: 'Scanning a receipt’s QR code with your phone camera opens this page with the code filled in.',
+    scanNote:
+      'Scanning a receipt’s QR code with your phone camera opens this page with the code filled in.',
     qrAlt: 'QR code that opens the check page for this receipt',
     rateLimited: 'Too many codes that did not match. Wait ten minutes and try again.',
   },
   round: {
     title: 'Collector round',
-    lead: (market: string) => `${market}. The fee for each stall comes from the schedule; you cannot change it.`,
+    lead: (market: string) =>
+      `${market}. The fee for each stall comes from the schedule; you cannot change it.`,
     filter: 'Show',
     unpaid: 'Unpaid',
     paid: 'Paid',
@@ -230,13 +244,16 @@ export const S = {
   },
   outbox: {
     hold: 'No signal: keep my entries on this phone',
-    holdHint: 'Cash you record is kept on this phone and sent when you turn this off or the signal returns. Prompts need signal.',
-    heldCount: (n: number) => (n === 1 ? '1 entry not yet submitted' : `${n} entries not yet submitted`),
+    holdHint:
+      'Cash you record is kept on this phone and sent when you turn this off or the signal returns. Prompts need signal.',
+    heldCount: (n: number) =>
+      n === 1 ? '1 entry not yet submitted' : `${n} entries not yet submitted`,
     submit: 'Submit now',
     queued: 'Not yet submitted',
     result: (recorded: number, held: number, failed: number) =>
       `Submitted: ${recorded} recorded${held ? `, ${held} held for an officer` : ''}${failed ? `, ${failed} not accepted` : ''}.`,
-    noReceipt: 'The receipt number is issued when this is submitted. The trader can check the receipt then.',
+    noReceipt:
+      'The receipt number is issued when this is submitted. The trader can check the receipt then.',
     offlineNow: 'You are offline. Entries are being kept on this phone.',
     failedTitle: 'Not accepted',
     failedHelp: 'These were not recorded. Show them to your supervisor with the cash.',
@@ -258,10 +275,12 @@ export const S = {
     cashConfirmBody: (amount: string, no: string) =>
       `Record ${amount} in cash for stall ${no}. Only do this when the cash is in your hand. It joins the cash you must bank, and the receipt cannot be edited.`,
     cashDone: (no: string, amount: string) => `Cash recorded for stall ${no}: ${amount}.`,
-    cashHeld: 'The cash was taken, but this stall could not be charged. It is held for a revenue officer. Tell your supervisor.',
+    cashHeld:
+      'The cash was taken, but this stall could not be charged. It is held for a revenue officer. Tell your supervisor.',
     useCredit: 'Pay from credit',
     cancelPrompt: 'Cancel this prompt',
-    cancelPromptHint: 'If the trader will pay cash instead. If they still approve it, the money is held for an officer, never counted twice.',
+    cancelPromptHint:
+      'If the trader will pay cash instead. If they still approve it, the money is held for an officer, never counted twice.',
     flag: 'This stall looks closed',
     flagHint: 'Say why in a few words. A supervisor decides whether to mark it inactive.',
     flagSend: 'Send to the supervisor',
@@ -278,7 +297,8 @@ export const S = {
     held: 'Held for an officer',
     unpaid: 'Stalls still unpaid',
     toBank: 'Cash to hand over for banking',
-    waiting: (n: number) => `${n} prompt${n === 1 ? ' is' : 's are'} still waiting. Wait for them, or cancel them, before you sign off.`,
+    waiting: (n: number) =>
+      `${n} prompt${n === 1 ? ' is' : 's are'} still waiting. Wait for them, or cancel them, before you sign off.`,
     ack: 'I have checked these figures and they are what I took today.',
     sign: 'Sign off today’s round',
     signed: (when: string) => `Signed off at ${when}.`,
@@ -362,7 +382,8 @@ export const S = {
     trading: 'Trades on',
     stalls: 'Stalls',
     schedule: 'Fee schedule',
-    scheduleNote: 'Invented rates, not any county’s schedule. A new fee starts tomorrow at the earliest, so nobody is charged two amounts on one day.',
+    scheduleNote:
+      'Invented rates, not any county’s schedule. A new fee starts tomorrow at the earliest, so nobody is charged two amounts on one day.',
     type: 'Kind of stall',
     daily: 'Daily',
     weekly: 'Weekly pass',
@@ -373,7 +394,8 @@ export const S = {
     addDay: 'Add a day',
     waivers: 'Waived days',
     addWaiver: 'Waive a market day',
-    waiverHint: 'For example a market closed by rain. Unpaid stalls owe nothing that day. Stalls that already paid are queued for an officer to refund.',
+    waiverHint:
+      'For example a market closed by rain. Unpaid stalls owe nothing that day. Stalls that already paid are queued for an officer to refund.',
     exempt: 'Exempt a stall',
     exemptHint: 'A stall that owes nothing for a stated period, with a reason. It is audited.',
     addStall: 'Register a stall',
@@ -381,7 +403,8 @@ export const S = {
     readOnly: 'You can read this page. A revenue officer changes it.',
     saved: 'Saved.',
     erase: 'Remove the trader’s personal data',
-    eraseBody: 'This removes the name and phone details. The stall and its receipts stay, because the record of what was paid must stay.',
+    eraseBody:
+      'This removes the name and phone details. The stall and its receipts stay, because the record of what was paid must stay.',
   },
   records: {
     title: 'Records',

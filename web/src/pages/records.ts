@@ -85,9 +85,21 @@ export async function recordsPage(): Promise<RenderResult> {
         empty: h('p', { class: 'muted' }, S.dashboard.none),
         rows: periods,
         columns: [
-          { label: 'Report', rowHeader: true, cell: (r) => h('a', { href: `#/report/${r.kind}/${market}/${r.key}` }, r.kind === 'day' ? formatDate(r.key) : r.key) },
+          {
+            label: 'Report',
+            rowHeader: true,
+            cell: (r) =>
+              h(
+                'a',
+                { href: `#/report/${r.kind}/${market}/${r.key}` },
+                r.kind === 'day' ? formatDate(r.key) : r.key,
+              ),
+          },
           { label: 'Kind', cell: (r) => (r.kind === 'day' ? 'Day' : 'Month') },
-          { label: 'Closed', cell: (r) => `${formatDateTime(r.closedAt)}${r.closedBy ? `, ${r.closedBy}` : ''}` },
+          {
+            label: 'Closed',
+            cell: (r) => `${formatDateTime(r.closedAt)}${r.closedBy ? `, ${r.closedBy}` : ''}`,
+          },
           { label: 'Note', cell: (r) => r.overrideNote || '—' },
         ],
       }),

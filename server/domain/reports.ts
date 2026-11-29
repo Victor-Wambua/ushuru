@@ -1,5 +1,18 @@
-import { expectedKes, isMarketDay, ratePercent, STALL_TYPE_LABEL, stallDayState } from '../../shared/fees.ts';
-import { addDays, firstOfPeriod, lastOfPeriod, nairobiDate, periodOf, startOfWeek } from '../../shared/time.ts';
+import {
+  expectedKes,
+  isMarketDay,
+  ratePercent,
+  STALL_TYPE_LABEL,
+  stallDayState,
+} from '../../shared/fees.ts';
+import {
+  addDays,
+  firstOfPeriod,
+  lastOfPeriod,
+  nairobiDate,
+  periodOf,
+  startOfWeek,
+} from '../../shared/time.ts';
 import { all, get } from '../db/core.ts';
 import type { Db } from '../db/core.ts';
 import { notFound, unprocessable } from '../lib/errors.ts';
@@ -50,7 +63,14 @@ export interface DayFigures {
   netKes: number;
   ratePercent: number;
   byChannel: { prompt: number; cash: number; credit: number };
-  counts: { chargeable: number; paid: number; unpaid: number; exempt: number; waived: number; inactive: number };
+  counts: {
+    chargeable: number;
+    paid: number;
+    unpaid: number;
+    exempt: number;
+    waived: number;
+    inactive: number;
+  };
   sections: SectionFigures[];
   byCollector: CollectorFigures[];
   unpaid: UnpaidStall[];
@@ -59,7 +79,13 @@ export interface DayFigures {
 interface Snapshot {
   figures: DayFigures;
   exceptionsOpen: number;
-  cash: { collectorId: number; name: string; collectedKes: number; bankedKes: number; shortageKes: number }[];
+  cash: {
+    collectorId: number;
+    name: string;
+    collectedKes: number;
+    bankedKes: number;
+    shortageKes: number;
+  }[];
   closedByName: string;
 }
 
@@ -67,7 +93,13 @@ interface Snapshot {
  * Live figures for each date in a range. A closed day is read from the snapshot taken when it was closed, so a
  * report that has been printed and signed does not change when something is refunded later.
  */
-export function figuresForRange(db: Db, market: MarketRow, from: string, to: string, today: string): Map<string, DayFigures> {
+export function figuresForRange(
+  db: Db,
+  market: MarketRow,
+  from: string,
+  to: string,
+  today: string,
+): Map<string, DayFigures> {
   const result = new Map<string, DayFigures>();
   const closed = new Map<string, DayFigures>();
   for (const r of all<{ key: string; snapshot: string }>(
@@ -81,8 +113,16 @@ export function figuresForRange(db: Db, market: MarketRow, from: string, to: str
     if (snap.figures) closed.set(r.key, { ...snap.figures, closed: true });
   }
   const facts = loadFacts(db, market, from, to);
-  const names = new Map(all<{ id: number; name: string }>(db, 'SELECT id, name FROM users').map((u) => [u.id, u.name]));
-  const revenue = all<{ d: string; channel: string; collector_id: number | null; amount: number; n: number }>(
+  const names = new Map(
+    all<{ id: number; name: string }>(db, 'SELECT id, name FROM users').map((u) => [u.id, u.name]),
+  );
+  const revenue = all<{
+    d: string;
+    channel: string;
+    collector_id: number | null;
+    amount: number;
+    n: number;
+  }>(
     db,
     `SELECT e.biz_date AS d, e.channel, e.collector_id, SUM(l.amount_kes) AS amount, COUNT(*) AS n
        FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
@@ -112,7 +152,11 @@ export function figuresForRange(db: Db, market: MarketRow, from: string, to: str
     from,
     to,
   );
-  const sections = all<{ id: number; code: string; name: string }>(db, 'SELECT id, code, name FROM sections WHERE market_id = ? ORDER BY code', market.id);
+  const sections = all<{ id: number; code: string; name: string }>(
+    db,
+    'SELECT id, code, name FROM sections WHERE market_id = ? ORDER BY code',
+    market.id,
+  );
 
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const frozen = closed.get(date);
@@ -121,7 +165,9 @@ export function figuresForRange(db: Db, market: MarketRow, from: string, to: str
       continue;
     }
     const counts = { chargeable: 0, paid: 0, unpaid: 0, exempt: 0, waived: 0, inactive: 0 };
-    const sec = new Map(sections.map((s) => [s.id, { ...s, expected: 0, collected: 0, unpaid: 0, stalls: 0 }]));
+    const sec = new Map(
+      sections.map((s) => [s.id, { ...s, expected: 0, collected: 0, unpaid: 0, stalls: 0 }]),
+    );
     const unpaid: UnpaidStall[] = [];
     let expected = 0;
     const marketDay = isMarketDay(facts.cal, date);
@@ -162,11 +208,18 @@ export function figuresForRange(db: Db, market: MarketRow, from: string, to: str
     const byChannel = { prompt: 0, cash: 0, credit: 0 };
     const collectors = new Map<number, CollectorFigures>();
     for (const r of revenue.filter((x) => x.d === date)) {
-      if (r.channel === 'prompt' || r.channel === 'cash' || r.channel === 'credit') byChannel[r.channel] += r.amount;
+      if (r.channel === 'prompt' || r.channel === 'cash' || r.channel === 'credit')
+        byChannel[r.channel] += r.amount;
       if (r.collector_id !== null) {
-        const c =
-          collectors.get(r.collector_id) ??
-          { collectorId: r.collector_id, name: names.get(r.collector_id) ?? 'Collector', cashKes: 0, promptKes: 0, creditKes: 0, totalKes: 0, count: 0 };
+        const c = collectors.get(r.collector_id) ?? {
+          collectorId: r.collector_id,
+          name: names.get(r.collector_id) ?? 'Collector',
+          cashKes: 0,
+          promptKes: 0,
+          creditKes: 0,
+          totalKes: 0,
+          count: 0,
+        };
         if (r.channel === 'cash') c.cashKes += r.amount;
         else if (r.channel === 'prompt') c.promptKes += r.amount;
         else c.creditKes += r.amount;
@@ -223,7 +276,14 @@ export interface Dashboard {
     ratePercent: number;
     byChannel: { prompt: number; cash: number; credit: number };
   };
-  days: { date: string; marketDay: boolean; closed: boolean; expectedKes: number; collectedKes: number; ratePercent: number }[];
+  days: {
+    date: string;
+    marketDay: boolean;
+    closed: boolean;
+    expectedKes: number;
+    collectedKes: number;
+    ratePercent: number;
+  }[];
   sections: SectionFigures[];
   byCollector: CollectorFigures[];
   /** Unpaid stalls for the chosen day (empty for a week or month, where the number of unpaid stall-days is in `sections`). */
@@ -243,8 +303,12 @@ export function rangeOf(view: DashboardView, date: string): { from: string; to: 
 }
 
 /** Expected against collected for one market over a day, a week or a month, with the people and sections behind the numbers. */
-export function dashboard(ctx: Ctx, input: { marketId: number; view: DashboardView; date: string }): Dashboard {
-  if (!['day', 'week', 'month'].includes(input.view)) throw unprocessable('Choose day, week or month.', 'view');
+export function dashboard(
+  ctx: Ctx,
+  input: { marketId: number; view: DashboardView; date: string },
+): Dashboard {
+  if (!['day', 'week', 'month'].includes(input.view))
+    throw unprocessable('Choose day, week or month.', 'view');
   assertMarket(ctx, input.marketId);
   const market = getMarket(ctx.db, input.marketId);
   const { from, to } = rangeOf(input.view, input.date);
@@ -256,7 +320,14 @@ export function dashboard(ctx: Ctx, input: { marketId: number; view: DashboardVi
   const merge = new Map<number, CollectorFigures>();
   for (const d of days)
     for (const c of d.byCollector) {
-      const m = merge.get(c.collectorId) ?? { ...c, cashKes: 0, promptKes: 0, creditKes: 0, totalKes: 0, count: 0 };
+      const m = merge.get(c.collectorId) ?? {
+        ...c,
+        cashKes: 0,
+        promptKes: 0,
+        creditKes: 0,
+        totalKes: 0,
+        count: 0,
+      };
       m.cashKes += c.cashKes;
       m.promptKes += c.promptKes;
       m.creditKes += c.creditKes;
@@ -267,7 +338,12 @@ export function dashboard(ctx: Ctx, input: { marketId: number; view: DashboardVi
   const secMerge = new Map<string, SectionFigures>();
   for (const d of days)
     for (const s of d.sections) {
-      const m = secMerge.get(s.code) ?? { ...s, expectedKes: 0, collectedKes: 0, unpaidStallDays: 0 };
+      const m = secMerge.get(s.code) ?? {
+        ...s,
+        expectedKes: 0,
+        collectedKes: 0,
+        unpaidStallDays: 0,
+      };
       m.expectedKes += s.expectedKes;
       m.collectedKes += s.collectedKes;
       m.unpaidStallDays += s.unpaidStallDays;
@@ -300,7 +376,11 @@ export function dashboard(ctx: Ctx, input: { marketId: number; view: DashboardVi
       refundsKes: sum((d) => d.refundsKes),
       netKes: net,
       ratePercent: ratePercent(Math.max(0, net), expected),
-      byChannel: { prompt: sum((d) => d.byChannel.prompt), cash: sum((d) => d.byChannel.cash), credit: sum((d) => d.byChannel.credit) },
+      byChannel: {
+        prompt: sum((d) => d.byChannel.prompt),
+        cash: sum((d) => d.byChannel.cash),
+        credit: sum((d) => d.byChannel.credit),
+      },
     },
     days: days.map((d) => ({
       date: d.date,
@@ -310,7 +390,10 @@ export function dashboard(ctx: Ctx, input: { marketId: number; view: DashboardVi
       collectedKes: d.netKes,
       ratePercent: d.ratePercent,
     })),
-    sections: [...secMerge.values()].map((s) => ({ ...s, ratePercent: ratePercent(s.collectedKes, s.expectedKes) })),
+    sections: [...secMerge.values()].map((s) => ({
+      ...s,
+      ratePercent: ratePercent(s.collectedKes, s.expectedKes),
+    })),
     byCollector: [...merge.values()].sort((a, b) => b.totalKes - a.totalKes),
     unpaid: pick?.unpaid ?? [],
     counts,
@@ -318,7 +401,12 @@ export function dashboard(ctx: Ctx, input: { marketId: number; view: DashboardVi
     variances: listVariances(ctx.db, market.id, from, to),
     exceptionsOpen: openExceptionCount(ctx, market.id),
     dayClosed: input.view === 'day' && !!pick?.closed,
-    monthClosed: !!get(ctx.db, `SELECT id FROM periods WHERE market_id = ? AND kind = 'month' AND key = ?`, market.id, periodOf(input.date)),
+    monthClosed: !!get(
+      ctx.db,
+      `SELECT id FROM periods WHERE market_id = ? AND kind = 'month' AND key = ?`,
+      market.id,
+      periodOf(input.date),
+    ),
   };
 }
 
@@ -329,7 +417,12 @@ export function reportSnapshot(
   key: string,
 ): { snapshot: unknown; closedAt: number; closedBy: string | null; overrideNote: string } {
   assertMarket(ctx, marketId);
-  const row = get<{ snapshot: string; closed_at: number; closed_by: number | null; override_note: string }>(
+  const row = get<{
+    snapshot: string;
+    closed_at: number;
+    closed_by: number | null;
+    override_note: string;
+  }>(
     ctx.db,
     'SELECT snapshot, closed_at, closed_by, override_note FROM periods WHERE market_id = ? AND kind = ? AND key = ?',
     marketId,
@@ -337,6 +430,14 @@ export function reportSnapshot(
     key,
   );
   if (!row) throw notFound('That report has not been closed yet.');
-  const by = row.closed_by ? (get<{ name: string }>(ctx.db, 'SELECT name FROM users WHERE id = ?', row.closed_by)?.name ?? null) : null;
-  return { snapshot: JSON.parse(row.snapshot), closedAt: row.closed_at, closedBy: by, overrideNote: row.override_note };
+  const by = row.closed_by
+    ? (get<{ name: string }>(ctx.db, 'SELECT name FROM users WHERE id = ?', row.closed_by)?.name ??
+      null)
+    : null;
+  return {
+    snapshot: JSON.parse(row.snapshot),
+    closedAt: row.closed_at,
+    closedBy: by,
+    overrideNote: row.override_note,
+  };
 }

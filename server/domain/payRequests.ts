@@ -92,7 +92,8 @@ const FAIL_COPY: Record<'failed' | 'cancelled' | 'timed_out' | 'abandoned', stri
     'This prompt was cancelled here. If the trader still approves it on their phone, it will be held for a person, never applied twice.',
 };
 
-const chargeFor = (provider: ProviderId, amount: number): number => (provider === 'sandbox' ? SANDBOX_CHARGE_KES : amount);
+const chargeFor = (provider: ProviderId, amount: number): number =>
+  provider === 'sandbox' ? SANDBOX_CHARGE_KES : amount;
 
 function messageFor(r: PayRequestRow, flags: string[], held: boolean): string {
   switch (r.status) {
@@ -101,7 +102,8 @@ function messageFor(r: PayRequestRow, flags: string[], held: boolean): string {
     case 'pending':
       return 'Check the phone for the M-Pesa prompt and enter the PIN. After you approve, we confirm it with M-Pesa. That can take up to 30 seconds, and nothing is marked paid until then.';
     case 'succeeded':
-      if (r.provider === 'sandbox') return 'The KES 1 test payment succeeded. It is marked as a test and kept out of the fee total.';
+      if (r.provider === 'sandbox')
+        return 'The KES 1 test payment succeeded. It is marked as a test and kept out of the fee total.';
       return held
         ? 'The payment was received, but this stall was already paid for that day, so no second fee was taken. An officer will refund it or hold it as credit.'
         : 'Paid. The fee has been recorded and a receipt issued.';
@@ -112,11 +114,19 @@ function messageFor(r: PayRequestRow, flags: string[], held: boolean): string {
   }
 }
 
-function view(db: Db, r: PayRequestRow, extra: { retryAfterSeconds?: number } = {}): PayRequestView {
+function view(
+  db: Db,
+  r: PayRequestRow,
+  extra: { retryAfterSeconds?: number } = {},
+): PayRequestView {
   const flags = JSON.parse(r.flags) as string[];
   const stall = get<{ no: string }>(db, 'SELECT no FROM stalls WHERE id = ?', r.stall_id);
   const rec = r.payment_id
-    ? get<{ id: number }>(db, 'SELECT id FROM receipts WHERE payment_id = ? AND reissue_of IS NULL', r.payment_id)
+    ? get<{ id: number }>(
+        db,
+        'SELECT id FROM receipts WHERE payment_id = ? AND reissue_of IS NULL',
+        r.payment_id,
+      )
     : undefined;
   const held = r.exception_id !== null && r.status === 'succeeded';
   return {
@@ -131,7 +141,10 @@ function view(db: Db, r: PayRequestRow, extra: { retryAfterSeconds?: number } = 
     phoneMasked: r.phone_masked,
     flags,
     message:
-      messageFor(r, flags, held) + (describeFlags(flags).length && r.status !== 'needs_review' ? ` ${describeFlags(flags).join(' ')}` : ''),
+      messageFor(r, flags, held) +
+      (describeFlags(flags).length && r.status !== 'needs_review'
+        ? ` ${describeFlags(flags).join(' ')}`
+        : ''),
     receipt: rec ? receiptById(db, rec.id) : null,
     heldForReview: held,
     mpesaReceipt: r.receipt,
@@ -168,15 +181,23 @@ async function phoneFor(ctx: Ctx, stall: StallRow, typed: string | undefined): P
     if (!p) throw unprocessable('Enter a Safaricom number like 0712 345 678.', 'phone');
     return p;
   }
-  if (ctx.actor.role !== 'collector' || !stall.traderId) throw unprocessable('Enter the phone number to send the prompt to.', 'phone');
-  const enc = get<{ phone_enc: string }>(ctx.db, 'SELECT phone_enc FROM traders WHERE id = ?', stall.traderId)?.phone_enc;
+  if (ctx.actor.role !== 'collector' || !stall.traderId)
+    throw unprocessable('Enter the phone number to send the prompt to.', 'phone');
+  const enc = get<{ phone_enc: string }>(
+    ctx.db,
+    'SELECT phone_enc FROM traders WHERE id = ?',
+    stall.traderId,
+  )?.phone_enc;
   const plain = enc ? await decryptText(ctx.keys.phoneEnc, enc) : null;
-  if (!plain) throw unprocessable('No phone number is registered for this stall. Type one.', 'phone');
+  if (!plain)
+    throw unprocessable('No phone number is registered for this stall. Type one.', 'phone');
   return plain;
 }
 
 function refuse(block: Block): Error {
-  return block.code === 'already_paid' ? conflict(block.message, block.code) : unprocessable(block.message, undefined, block.code);
+  return block.code === 'already_paid'
+    ? conflict(block.message, block.code)
+    : unprocessable(block.message, undefined, block.code);
 }
 
 /**
@@ -194,12 +215,23 @@ export async function createPayRequest(
 ): Promise<PayRequestView> {
   const gw = gateways[input.provider];
   if (!gw) throw unprocessable('That way of paying is not available here.', 'provider');
-  const existingRow = get<PayRequestRow>(ctx.db, 'SELECT * FROM payment_requests WHERE idem_key = ?', input.idempotencyKey);
+  const existingRow = get<PayRequestRow>(
+    ctx.db,
+    'SELECT * FROM payment_requests WHERE idem_key = ?',
+    input.idempotencyKey,
+  );
   let row: PayRequestRow;
   let phone: string;
   if (existingRow) {
-    if (existingRow.stall_id !== input.stallId || existingRow.kind !== input.kind || existingRow.provider !== input.provider)
-      throw conflict('That idempotency key was already used for a different payment.', 'idempotency_conflict');
+    if (
+      existingRow.stall_id !== input.stallId ||
+      existingRow.kind !== input.kind ||
+      existingRow.provider !== input.provider
+    )
+      throw conflict(
+        'That idempotency key was already used for a different payment.',
+        'idempotency_conflict',
+      );
     row = existingRow;
     if (row.status !== 'creating') return view(ctx.db, row);
     phone = await phoneFor(ctx, getStall(ctx.db, row.stall_id), input.phone);
@@ -208,10 +240,16 @@ export async function createPayRequest(
     const market = getMarket(ctx.db, stall.marketId);
     phone = await phoneFor(ctx, stall, input.phone);
     if (input.provider === 'sandbox' && input.sandboxAcknowledged !== true)
-      throw unprocessable('Tick the box to confirm you understand this sends a real prompt.', 'sandboxAcknowledged', 'acknowledgement_required');
+      throw unprocessable(
+        'Tick the box to confirm you understand this sends a real prompt.',
+        'sandboxAcknowledged',
+        'acknowledgement_required',
+      );
     if (
       input.scenario !== undefined &&
-      (!allowScenarios || input.provider === 'sandbox' || !(SCENARIOS as readonly string[]).includes(input.scenario))
+      (!allowScenarios ||
+        input.provider === 'sandbox' ||
+        !(SCENARIOS as readonly string[]).includes(input.scenario))
     )
       throw unprocessable('That test outcome is not available.', 'scenario');
     const now = ctx.now();
@@ -232,10 +270,20 @@ export async function createPayRequest(
       0,
     );
     if (recent >= PROMPTS_PER_PHONE_PER_HOUR)
-      throw tooMany('That number has been sent several prompts in the last hour. Try again later.', 600);
-    const open = get(ctx.db, `SELECT id FROM payment_requests WHERE stall_id = ? AND status IN ('creating','pending')`, stall.id);
+      throw tooMany(
+        'That number has been sent several prompts in the last hour. Try again later.',
+        600,
+      );
+    const open = get(
+      ctx.db,
+      `SELECT id FROM payment_requests WHERE stall_id = ? AND status IN ('creating','pending')`,
+      stall.id,
+    );
     if (open)
-      throw conflict(`A payment for stall ${stall.no} is already waiting for an answer. Wait for it to finish first.`, 'request_in_flight');
+      throw conflict(
+        `A payment for stall ${stall.no} is already waiting for an answer. Wait for it to finish first.`,
+        'request_in_flight',
+      );
     const attempt =
       scalar<number>(
         ctx.db,
@@ -266,7 +314,12 @@ export async function createPayRequest(
         now,
         now + 150_000,
       );
-      audit(ctx, 'pay.request', 'payment_request', id, { stall: stall.no, kind: input.kind, amount: plan.amountKes, provider: input.provider });
+      audit(ctx, 'pay.request', 'payment_request', id, {
+        stall: stall.no,
+        kind: input.kind,
+        amount: plan.amountKes,
+        provider: input.provider,
+      });
     });
     row = requestRow(ctx.db, id) as PayRequestRow;
   }
@@ -274,7 +327,13 @@ export async function createPayRequest(
   return send(ctx, gw, row, phone, input.scenario);
 }
 
-async function send(ctx: Ctx, gw: Gateway, row: PayRequestRow, phone: string, scenario: string | undefined): Promise<PayRequestView> {
+async function send(
+  ctx: Ctx,
+  gw: Gateway,
+  row: PayRequestRow,
+  phone: string,
+  scenario: string | undefined,
+): Promise<PayRequestView> {
   try {
     const { payment } = await gw.createPayment(
       {
@@ -300,12 +359,27 @@ async function send(ctx: Ctx, gw: Gateway, row: PayRequestRow, phone: string, sc
       row.id,
     );
     if (err.status === 429)
-      throw tooMany('The gateway is limiting requests right now. Nothing was charged. Wait a moment and try again.', err.retryAfterSeconds ?? 30);
+      throw tooMany(
+        'The gateway is limiting requests right now. Nothing was charged. Wait a moment and try again.',
+        err.retryAfterSeconds ?? 30,
+      );
     if (err.code === 'amount_exceeds_key_cap')
-      throw unprocessable('That amount is over this gateway’s limit for the demo. Nothing was charged.', 'kind', 'over_cap');
+      throw unprocessable(
+        'That amount is over this gateway’s limit for the demo. Nothing was charged.',
+        'kind',
+        'over_cap',
+      );
     if (err.code === 'phone_not_approved')
-      throw unprocessable('This gateway only accepts approved phone numbers. Nothing was charged.', 'phone', 'phone_not_approved');
-    throw unprocessable(`The gateway did not accept the request, so nothing was charged. ${err.message}`, err.field, 'rejected');
+      throw unprocessable(
+        'This gateway only accepts approved phone numbers. Nothing was charged.',
+        'phone',
+        'phone_not_approved',
+      );
+    throw unprocessable(
+      `The gateway did not accept the request, so nothing was charged. ${err.message}`,
+      err.field,
+      'rejected',
+    );
   }
 }
 
@@ -313,7 +387,8 @@ async function send(ctx: Ctx, gw: Gateway, row: PayRequestRow, phone: string, sc
 function apply(ctx: Ctx, row: PayRequestRow, p: GatewayPayment): PayRequestView {
   return tx(ctx.db, () => {
     const fresh = requestRow(ctx.db, row.id) as PayRequestRow;
-    let status: RequestStatus = fresh.status === 'abandoned' && p.status === 'pending' ? 'abandoned' : p.status;
+    let status: RequestStatus =
+      fresh.status === 'abandoned' && p.status === 'pending' ? 'abandoned' : p.status;
     let flags = [...p.flags];
     let paymentId = fresh.payment_id;
     let exceptionId = fresh.exception_id;
@@ -336,7 +411,10 @@ function apply(ctx: Ctx, row: PayRequestRow, p: GatewayPayment): PayRequestView 
           mpesaReceipt: p.mpesa_receipt ?? null,
           payerMasked: p.phone_masked,
           isTest: fresh.provider === 'sandbox',
-          note: fresh.provider === 'sandbox' ? 'Safaricom sandbox KES 1 test charge' : `Prompt ${fresh.id}`,
+          note:
+            fresh.provider === 'sandbox'
+              ? 'Safaricom sandbox KES 1 test charge'
+              : `Prompt ${fresh.id}`,
         });
         if (r.outcome === 'recorded') paymentId = r.paymentId;
         else exceptionId = r.exceptionId;
@@ -358,7 +436,10 @@ function apply(ctx: Ctx, row: PayRequestRow, p: GatewayPayment): PayRequestView 
       fresh.id,
     );
     const ref = `gwx:${fresh.provider}:${p.id}`;
-    if (status === 'needs_review' && !get(ctx.db, 'SELECT id FROM exceptions WHERE source_ref = ?', ref)) {
+    if (
+      status === 'needs_review' &&
+      !get(ctx.db, 'SELECT id FROM exceptions WHERE source_ref = ?', ref)
+    ) {
       const ex = insert(
         ctx.db,
         `INSERT INTO exceptions (kind, market_id, stall_id, source_ref, channel, mpesa_receipt, amount_kes, collector_id, period_kind, biz_date, phone_masked, details, raised_at)
@@ -389,11 +470,18 @@ function apply(ctx: Ctx, row: PayRequestRow, p: GatewayPayment): PayRequestView 
  * return the stored state, a settled payment is never asked about again, and a repeat of a success records
  * nothing twice. A cancelled or timed-out prompt is watched a little longer: a late success is held for a person.
  */
-export async function refreshPayRequest(ctx: Ctx, gateways: Gateways, id: string): Promise<PayRequestView> {
+export async function refreshPayRequest(
+  ctx: Ctx,
+  gateways: Gateways,
+  id: string,
+): Promise<PayRequestView> {
   const row = requestRow(ctx.db, id);
   if (!row) throw notFound('We could not find that payment.');
-  const watch = (row.status === 'timed_out' || row.status === 'abandoned') && ctx.now() < row.expires_at + LATE_WATCH_MS;
-  const settled = row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled';
+  const watch =
+    (row.status === 'timed_out' || row.status === 'abandoned') &&
+    ctx.now() < row.expires_at + LATE_WATCH_MS;
+  const settled =
+    row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled';
   if (
     settled ||
     ((row.status === 'timed_out' || row.status === 'abandoned') && !watch) ||
@@ -410,7 +498,11 @@ export async function refreshPayRequest(ctx: Ctx, gateways: Gateways, id: string
   } catch (err) {
     if (err instanceof GatewayError) {
       run(ctx.db, 'UPDATE payment_requests SET last_polled_at = ? WHERE id = ?', ctx.now(), id);
-      return view(ctx.db, requestRow(ctx.db, id) as PayRequestRow, err.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: err.retryAfterSeconds });
+      return view(
+        ctx.db,
+        requestRow(ctx.db, id) as PayRequestRow,
+        err.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: err.retryAfterSeconds },
+      );
     }
     throw err;
   }
@@ -421,8 +513,14 @@ export function abandonPayRequest(ctx: Ctx, id: string): PayRequestView {
   return tx(ctx.db, () => {
     const row = requestRow(ctx.db, id);
     if (!row) throw notFound('We could not find that payment.');
-    if (row.status !== 'pending' && row.status !== 'creating') throw conflict('Only a prompt that is still waiting can be cancelled here.', 'not_waiting');
-    run(ctx.db, `UPDATE payment_requests SET status = 'abandoned', updated_at = ? WHERE id = ?`, ctx.now(), id);
+    if (row.status !== 'pending' && row.status !== 'creating')
+      throw conflict('Only a prompt that is still waiting can be cancelled here.', 'not_waiting');
+    run(
+      ctx.db,
+      `UPDATE payment_requests SET status = 'abandoned', updated_at = ? WHERE id = ?`,
+      ctx.now(),
+      id,
+    );
     audit(ctx, 'pay.abandon', 'payment_request', id, {});
     return view(ctx.db, requestRow(ctx.db, id) as PayRequestRow);
   });
@@ -430,6 +528,8 @@ export function abandonPayRequest(ctx: Ctx, id: string): PayRequestView {
 
 /** A stall's open and recent requests, newest first, so a reload can resume a payment in flight. */
 export const listPayRequests = (ctx: Ctx, stallId: number): PayRequestView[] =>
-  all<PayRequestRow>(ctx.db, 'SELECT * FROM payment_requests WHERE stall_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 10', stallId).map((r) =>
-    view(ctx.db, r),
-  );
+  all<PayRequestRow>(
+    ctx.db,
+    'SELECT * FROM payment_requests WHERE stall_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 10',
+    stallId,
+  ).map((r) => view(ctx.db, r));

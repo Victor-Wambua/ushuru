@@ -21,7 +21,11 @@ function setup(w: World) {
   const sim = createSimulator({ now: w.clock.now });
   const gateways: Gateways = { simulator: sim };
   let n = 0;
-  const create = (stall: string, over: Partial<Parameters<typeof createPayRequest>[3]> = {}, ctx = w.collector) =>
+  const create = (
+    stall: string,
+    over: Partial<Parameters<typeof createPayRequest>[3]> = {},
+    ctx = w.collector,
+  ) =>
     createPayRequest(ctx, gateways, true, {
       stallId: w.stalls[stall] as number,
       kind: 'day',
@@ -37,7 +41,11 @@ function setup(w: World) {
   };
   return { sim, gateways, create, poll };
 }
-const books = (w: World) => assert.deepEqual(verifyBooks(w.db).checks.filter((c) => !c.ok), []);
+const books = (w: World) =>
+  assert.deepEqual(
+    verifyBooks(w.db).checks.filter((c) => !c.ok),
+    [],
+  );
 const code = async (p: Promise<unknown>): Promise<string> => {
   try {
     await p;
@@ -47,7 +55,14 @@ const code = async (p: Promise<unknown>): Promise<string> => {
   return 'none';
 };
 const cashFor = (w: World, stall: string) =>
-  recordFee(w.collector, { stallId: w.stalls[stall] as number, kind: 'day', channel: 'cash', sourceRef: ref(), mode: 'live', collectorId: w.users.c1 });
+  recordFee(w.collector, {
+    stallId: w.stalls[stall] as number,
+    kind: 'day',
+    channel: 'cash',
+    sourceRef: ref(),
+    mode: 'live',
+    collectorId: w.users.c1,
+  });
 
 test('a prompt: the amount is the schedule, it is "confirming" until the gateway says succeeded, then a receipt is issued', async () => {
   const w = await makeWorld();
@@ -63,7 +78,10 @@ test('a prompt: the amount is the schedule, it is "confirming" until the gateway
   assert.ok(done.receipt && done.receipt.status === 'valid');
   assert.equal(done.receipt.amountKes, 100);
   assert.equal(done.receipt.channel, 'mpesa');
-  assert.equal(scalar(w.db, "SELECT COUNT(*) FROM journal_lines WHERE account = '1110' AND side = 'D'", [], 0), 1);
+  assert.equal(
+    scalar(w.db, "SELECT COUNT(*) FROM journal_lines WHERE account = '1110' AND side = 'D'", [], 0),
+    1,
+  );
   books(w);
 });
 
@@ -75,7 +93,10 @@ test('a double tap: the same idempotency key creates one request and one gateway
   assert.equal(a.id, b.id);
   assert.equal(scalar(w.db, 'SELECT COUNT(*) FROM payment_requests', [], 0), 1);
   assert.equal(sim.state().payments.length, 1);
-  assert.equal(await code(create('A4', { idempotencyKey: 'same-key-double-tap' })), 'idempotency_conflict');
+  assert.equal(
+    await code(create('A4', { idempotencyKey: 'same-key-double-tap' })),
+    'idempotency_conflict',
+  );
 });
 
 test('two collectors on one stall: the second is refused while the first prompt is waiting', async () => {
@@ -113,7 +134,16 @@ test('a payment that arrives anyway after cash was taken is held as an overpayme
   assert.equal(late.status, 'succeeded');
   assert.equal(late.heldForReview, true);
   assert.equal(late.receipt, null);
-  assert.equal(scalar(w.db, "SELECT COALESCE(SUM(amount_kes),0) FROM journal_lines WHERE account = '4100'", [], 0), 100, 'one fee');
+  assert.equal(
+    scalar(
+      w.db,
+      "SELECT COALESCE(SUM(amount_kes),0) FROM journal_lines WHERE account = '4100'",
+      [],
+      0,
+    ),
+    100,
+    'one fee',
+  );
   const ex = listExceptions(w.officer);
   assert.equal(ex.length, 1);
   assert.equal(ex[0]?.kind, 'overpayment');
@@ -232,7 +262,14 @@ test('the gateway being unreachable keeps one request, and a retry with the same
       return sim.createPayment(i, k);
     },
   };
-  const input = { stallId: w.stalls['A3'] as number, kind: 'day' as const, phone: '0712345678', provider: 'simulator' as const, idempotencyKey: 'retry-key-0001', source: 'collector' as const };
+  const input = {
+    stallId: w.stalls['A3'] as number,
+    kind: 'day' as const,
+    phone: '0712345678',
+    provider: 'simulator' as const,
+    idempotencyKey: 'retry-key-0001',
+    source: 'collector' as const,
+  };
   const first = await createPayRequest(w.collector, { simulator: flaky }, true, input);
   assert.equal(first.status, 'creating');
   down = false;
@@ -255,10 +292,25 @@ test('the sandbox needs the acknowledgement, charges a flat KES 1, and the recei
   const w = await makeWorld();
   const sbx = createSimulator({ now: w.clock.now });
   const gateways: Gateways = { sandbox: sbx };
-  const base = { stallId: w.stalls['A3'] as number, kind: 'day' as const, phone: '0712345678', provider: 'sandbox' as const, source: 'collector' as const };
-  assert.equal(await code(createPayRequest(w.collector, gateways, true, { ...base, idempotencyKey: 'sbx-key-000001' })), 'acknowledgement_required');
+  const base = {
+    stallId: w.stalls['A3'] as number,
+    kind: 'day' as const,
+    phone: '0712345678',
+    provider: 'sandbox' as const,
+    source: 'collector' as const,
+  };
+  assert.equal(
+    await code(
+      createPayRequest(w.collector, gateways, true, { ...base, idempotencyKey: 'sbx-key-000001' }),
+    ),
+    'acknowledgement_required',
+  );
   assert.equal(sbx.state().payments.length, 0);
-  const v = await createPayRequest(w.collector, gateways, true, { ...base, idempotencyKey: 'sbx-key-000002', sandboxAcknowledged: true });
+  const v = await createPayRequest(w.collector, gateways, true, {
+    ...base,
+    idempotencyKey: 'sbx-key-000002',
+    sandboxAcknowledged: true,
+  });
   assert.equal(v.chargedKes, 1);
   assert.equal(v.amountKes, 100, 'the fee stays the schedule; only the test charge is KES 1');
   w.clock.advance(5000);
@@ -268,7 +320,17 @@ test('the sandbox needs the acknowledgement, charges a flat KES 1, and the recei
   assert.equal(done.receipt?.status, 'sandbox_test');
   assert.equal(scalar(w.db, 'SELECT COUNT(*) FROM coverage', [], 0), 0);
   assert.equal(scalar(w.db, 'SELECT COUNT(*) FROM journal_entries', [], 0), 0);
-  assert.equal(await code(createPayRequest(w.collector, gateways, true, { ...base, scenario: 'success', idempotencyKey: 'sbx-key-000003', sandboxAcknowledged: true })), 'unprocessable');
+  assert.equal(
+    await code(
+      createPayRequest(w.collector, gateways, true, {
+        ...base,
+        scenario: 'success',
+        idempotencyKey: 'sbx-key-000003',
+        sandboxAcknowledged: true,
+      }),
+    ),
+    'unprocessable',
+  );
   books(w);
 });
 
@@ -291,7 +353,9 @@ test('a number cannot be sent more than a few prompts an hour', async () => {
   const w = await makeWorld();
   const { create, poll } = setup(w);
   for (let i = 0; i < PROMPTS_PER_PHONE_PER_HOUR; i += 1) {
-    const r = await create(['A1', 'A2', 'A3', 'A4', 'A5'][i] as string, { scenario: 'cancelled_by_user' });
+    const r = await create(['A1', 'A2', 'A3', 'A4', 'A5'][i] as string, {
+      scenario: 'cancelled_by_user',
+    });
     await poll(r.id);
   }
   const err = await create('B1').catch((e: unknown) => e);
@@ -305,8 +369,13 @@ test('the phone number is never stored: only a mask and a keyed hash', async () 
   const { create } = setup(w);
   const v = await create('A3', { phone: '0712 345 678' });
   assert.equal(v.phoneMasked, '2547****678');
-  assert.match(get<{ phone_hash: string }>(w.db, 'SELECT phone_hash FROM payment_requests')?.phone_hash ?? '', /^[0-9a-f]{64}$/);
-  const dump = JSON.stringify(all<Record<string, unknown>>(w.db, 'SELECT * FROM payment_requests').map((r) => ({ ...r })));
+  assert.match(
+    get<{ phone_hash: string }>(w.db, 'SELECT phone_hash FROM payment_requests')?.phone_hash ?? '',
+    /^[0-9a-f]{64}$/,
+  );
+  const dump = JSON.stringify(
+    all<Record<string, unknown>>(w.db, 'SELECT * FROM payment_requests').map((r) => ({ ...r })),
+  );
   assert.ok(!dump.includes('712345678') && !dump.includes('0712'));
 });
 
@@ -323,7 +392,15 @@ test('a registered number is used when the collector does not type one, and a pu
   assert.equal(v.phoneMasked, '2547****101', 'the registered 0700000101');
   const pub = w.as({ id: null, name: 'Public', role: 'public', marketIds: [] });
   assert.equal(
-    await code(createPayRequest(pub, { simulator: sim }, true, { stallId: w.stalls['A4'] as number, kind: 'day', provider: 'simulator', idempotencyKey: 'reg-key-0000002', source: 'public' })),
+    await code(
+      createPayRequest(pub, { simulator: sim }, true, {
+        stallId: w.stalls['A4'] as number,
+        kind: 'day',
+        provider: 'simulator',
+        idempotencyKey: 'reg-key-0000002',
+        source: 'public',
+      }),
+    ),
     'unprocessable',
   );
 });
@@ -340,6 +417,14 @@ test('a public payment gets a token, so only its payer can follow it', async () 
     idempotencyKey: 'pub-key-0000001',
     source: 'public',
   });
-  assert.match(get<{ public_token: string }>(w.db, 'SELECT public_token FROM payment_requests')?.public_token ?? '', /^[\w-]{20,}$/);
-  assert.equal(get<{ collector_id: number | null }>(w.db, 'SELECT collector_id FROM payment_requests')?.collector_id, null);
+  assert.match(
+    get<{ public_token: string }>(w.db, 'SELECT public_token FROM payment_requests')
+      ?.public_token ?? '',
+    /^[\w-]{20,}$/,
+  );
+  assert.equal(
+    get<{ collector_id: number | null }>(w.db, 'SELECT collector_id FROM payment_requests')
+      ?.collector_id,
+    null,
+  );
 });

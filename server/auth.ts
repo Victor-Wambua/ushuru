@@ -104,7 +104,11 @@ function actorFor(db: Db, user: Pick<UserRow, 'id' | 'name' | 'role'>): Actor {
   const marketIds =
     user.role === 'officer' || user.role === 'auditor'
       ? all<{ id: number }>(db, 'SELECT id FROM markets ORDER BY id').map((m) => m.id)
-      : all<{ market_id: number }>(db, 'SELECT market_id FROM user_markets WHERE user_id = ? ORDER BY market_id', user.id).map((m) => m.market_id);
+      : all<{ market_id: number }>(
+          db,
+          'SELECT market_id FROM user_markets WHERE user_id = ? ORDER BY market_id',
+          user.id,
+        ).map((m) => m.market_id);
   return { id: user.id, name: user.name, role: user.role, marketIds };
 }
 
@@ -184,7 +188,8 @@ export async function createUser(ctx: Ctx, config: Config, u: NewUser): Promise<
       ctx.now(),
     );
     if (u.role === 'collector' || u.role === 'supervisor')
-      for (const m of u.marketIds) run(ctx.db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', id, m);
+      for (const m of u.marketIds)
+        run(ctx.db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', id, m);
     audit(ctx, 'user.create', 'user', id, { username: u.username, role: u.role });
     return id;
   });

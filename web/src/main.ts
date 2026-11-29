@@ -41,7 +41,8 @@ const hadSession = (): boolean => {
 
 /** The pages anyone can open, with no sign-in. Everything else needs a session, and the server checks it again. */
 const PUBLIC = ['/', '/signin', '/pay', '/verify'];
-const isPublic = (path: string): boolean => PUBLIC.some((p) => path === p) || path.startsWith('/verify/');
+const isPublic = (path: string): boolean =>
+  PUBLIC.some((p) => path === p) || path.startsWith('/verify/');
 
 async function main(): Promise<void> {
   // The database engine (SQLite as WebAssembly, the server code and the sample data) is a separate chunk. The landing
@@ -85,11 +86,17 @@ async function main(): Promise<void> {
 
   const wrap =
     (
-      fn: (q: URLSearchParams, p: Record<string, string>) => Promise<RenderResult | HTMLElement> | RenderResult | HTMLElement,
+      fn: (
+        q: URLSearchParams,
+        p: Record<string, string>,
+      ) => Promise<RenderResult | HTMLElement> | RenderResult | HTMLElement,
       title: string,
       needsData = true,
     ) =>
-    async (c: { query: URLSearchParams; params: Record<string, string> }): Promise<RenderResult | null> => {
+    async (c: {
+      query: URLSearchParams;
+      params: Record<string, string>;
+    }): Promise<RenderResult | null> => {
       try {
         if (needsData) await ensure();
         const out = await fn(c.query, c.params);
@@ -104,7 +111,11 @@ async function main(): Promise<void> {
             { class: 'stack' },
             h('h1', { id: 'page-title', tabindex: '-1' }, S.errors.loadFailed),
             notice('bad', null, e instanceof Error ? e.message : S.errors.loadFailedHint),
-            h('button', { class: 'btn', type: 'button', onclick: () => location.reload() }, S.common.retry),
+            h(
+              'button',
+              { class: 'btn', type: 'button', onclick: () => location.reload() },
+              S.common.retry,
+            ),
           ),
         };
       }
@@ -112,25 +123,86 @@ async function main(): Promise<void> {
 
   const denied = (): RenderResult => ({
     title: 'Not allowed',
-    node: h('div', { class: 'stack' }, h('h1', { id: 'page-title', tabindex: '-1' }, S.errors.forbidden), h('a', { href: '#/' }, 'Go to the start')),
+    node: h(
+      'div',
+      { class: 'stack' },
+      h('h1', { id: 'page-title', tabindex: '-1' }, S.errors.forbidden),
+      h('a', { href: '#/' }, 'Go to the start'),
+    ),
   });
-  const needs = (p: Permission, title: string, fn: (q: URLSearchParams, params: Record<string, string>) => Promise<RenderResult> | RenderResult) =>
-    wrap(async (q, params) => (allowed(p) ? await fn(q, params) : denied()), title);
+  const needs = (
+    p: Permission,
+    title: string,
+    fn: (
+      q: URLSearchParams,
+      params: Record<string, string>,
+    ) => Promise<RenderResult> | RenderResult,
+  ) => wrap(async (q, params) => (allowed(p) ? await fn(q, params) : denied()), title);
 
-  route('/', wrap(() => homePage(), S.home.title, false));
-  route('/signin', wrap(() => signInPage(demo, () => void begin(), signedOutReason, ensure), S.signin.title, false));
-  route('/pay', wrap((q) => payPage(q), S.pay.title));
-  route('/verify', wrap(() => verifyEntryPage(), S.verify.title, false));
-  route('/verify/:code', wrap((_q, p) => verifyResultPage(p.code ?? ''), S.verify.title));
-  route('/round', needs('charge.create', S.round.title, () => roundPage()));
-  route('/endofday', needs('round.acknowledge', S.eod.title, () => endOfDayPage()));
-  route('/banking', needs('banking.view', S.banking.title, () => bankingPage()));
-  route('/dashboard', needs('dashboard.view', S.dashboard.title, (q) => dashboardPage(q)));
-  route('/exceptions', needs('exception.view', S.exceptions.title, (q) => exceptionsPage(q)));
-  route('/setup', needs('setup.view', S.setup.title, (q) => setupPage(q)));
-  route('/records', needs('audit.view', S.records.title, () => recordsPage()));
-  route('/report/day/:market/:date', needs('report.view', S.report.title('day'), (_q, p) => dayReportPage(Number(p.market), p.date ?? '')));
-  route('/report/month/:market/:period', needs('report.view', S.report.title('month'), (_q, p) => monthReportPage(Number(p.market), p.period ?? '')));
+  route(
+    '/',
+    wrap(() => homePage(), S.home.title, false),
+  );
+  route(
+    '/signin',
+    wrap(
+      () => signInPage(demo, () => void begin(), signedOutReason, ensure),
+      S.signin.title,
+      false,
+    ),
+  );
+  route(
+    '/pay',
+    wrap((q) => payPage(q), S.pay.title),
+  );
+  route(
+    '/verify',
+    wrap(() => verifyEntryPage(), S.verify.title, false),
+  );
+  route(
+    '/verify/:code',
+    wrap((_q, p) => verifyResultPage(p.code ?? ''), S.verify.title),
+  );
+  route(
+    '/round',
+    needs('charge.create', S.round.title, () => roundPage()),
+  );
+  route(
+    '/endofday',
+    needs('round.acknowledge', S.eod.title, () => endOfDayPage()),
+  );
+  route(
+    '/banking',
+    needs('banking.view', S.banking.title, () => bankingPage()),
+  );
+  route(
+    '/dashboard',
+    needs('dashboard.view', S.dashboard.title, (q) => dashboardPage(q)),
+  );
+  route(
+    '/exceptions',
+    needs('exception.view', S.exceptions.title, (q) => exceptionsPage(q)),
+  );
+  route(
+    '/setup',
+    needs('setup.view', S.setup.title, (q) => setupPage(q)),
+  );
+  route(
+    '/records',
+    needs('audit.view', S.records.title, () => recordsPage()),
+  );
+  route(
+    '/report/day/:market/:date',
+    needs('report.view', S.report.title('day'), (_q, p) =>
+      dayReportPage(Number(p.market), p.date ?? ''),
+    ),
+  );
+  route(
+    '/report/month/:market/:period',
+    needs('report.view', S.report.title('month'), (_q, p) =>
+      monthReportPage(Number(p.market), p.period ?? ''),
+    ),
+  );
 
   async function begin(): Promise<void> {
     const me = await restore();
@@ -156,7 +228,12 @@ async function main(): Promise<void> {
     },
     notFound: () => ({
       title: 'Not found',
-      node: h('div', { class: 'stack' }, h('h1', { id: 'page-title', tabindex: '-1' }, S.errors.notFound), h('a', { href: '#/' }, 'Go to the start')),
+      node: h(
+        'div',
+        { class: 'stack' },
+        h('h1', { id: 'page-title', tabindex: '-1' }, S.errors.notFound),
+        h('a', { href: '#/' }, 'Go to the start'),
+      ),
     }),
     after: (path) => {
       shell.setActive(path);
@@ -171,7 +248,9 @@ async function main(): Promise<void> {
     const register = () =>
       navigator.serviceWorker
         .register(`${import.meta.env.BASE_URL}sw.js`)
-        .then((registration) => watchForUpdate(navigator.serviceWorker, registration, () => showUpdateBanner(document)))
+        .then((registration) =>
+          watchForUpdate(navigator.serviceWorker, registration, () => showUpdateBanner(document)),
+        )
         .catch(() => undefined);
     if (document.readyState === 'complete') void register();
     else window.addEventListener('load', () => void register());
@@ -181,6 +260,8 @@ async function main(): Promise<void> {
 main().catch((err: unknown) => {
   console.error(err);
   const message = `The demo could not start in this browser (${err instanceof Error ? err.message : 'unknown error'}). It needs a recent browser with WebAssembly. Try a private window if storage is blocked.`;
-  mount.replaceChildren(h('div', { class: 'boot', role: 'alert' }, h('h1', null, S.app), h('p', null, message)));
+  mount.replaceChildren(
+    h('div', { class: 'boot', role: 'alert' }, h('h1', null, S.app), h('p', null, message)),
+  );
   boot?.remove();
 });

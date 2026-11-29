@@ -9,15 +9,33 @@ import { HttpError } from '../server/lib/errors.ts';
 import { makeWorld, ref, type World } from './helpers.ts';
 
 const cash = (w: World, stall: string) =>
-  recordFee(w.collector, { stallId: w.stalls[stall] as number, kind: 'day', channel: 'cash', sourceRef: ref(), mode: 'live', collectorId: w.users.c1 });
+  recordFee(w.collector, {
+    stallId: w.stalls[stall] as number,
+    kind: 'day',
+    channel: 'cash',
+    sourceRef: ref(),
+    mode: 'live',
+    collectorId: w.users.c1,
+  });
 const bank = (w: World, banked: number, slip: string, reason = '', date = '2026-03-02') =>
-  recordBanking(w.supervisor, { marketId: w.marketId, collectorId: w.users.c1, forDate: date, bankedKes: banked, slipRef: slip, reason });
+  recordBanking(w.supervisor, {
+    marketId: w.marketId,
+    collectorId: w.users.c1,
+    forDate: date,
+    bankedKes: banked,
+    slipRef: slip,
+    reason,
+  });
 const rejects = (fn: () => unknown, code: string) => {
   assert.throws(fn, (e: unknown) => e instanceof HttpError && e.code === code, code);
 };
 const books = (w: World) => {
   const b = verifyBooks(w.db);
-  assert.deepEqual(b.checks.filter((c) => !c.ok), [], 'every book check passes');
+  assert.deepEqual(
+    b.checks.filter((c) => !c.ok),
+    [],
+    'every book check passes',
+  );
 };
 
 test('cash is listed against the collector and the day until it is banked', async () => {
@@ -26,7 +44,10 @@ test('cash is listed against the collector and the day until it is banked', asyn
   const a = cashAwaiting(w.db, w.marketId);
   assert.equal(a.totalKes, 200);
   assert.equal(a.oldestDate, '2026-03-02');
-  assert.deepEqual(a.rows.map((r) => [r.collectorName, r.forDate, r.outstandingKes]), [['collector1', '2026-03-02', 200]]);
+  assert.deepEqual(
+    a.rows.map((r) => [r.collectorName, r.forDate, r.outstandingKes]),
+    [['collector1', '2026-03-02', 200]],
+  );
   books(w);
 });
 
@@ -44,13 +65,30 @@ test('a shortage is banked with a variance and a reason, never edited away: bank
   const w = await makeWorld();
   for (const s of ['A1', 'A2', 'A3']) cash(w, s);
   rejects(() => bank(w, 180, 'SLIP-002'), 'reason_required');
-  assert.equal(scalar(w.db, 'SELECT COUNT(*) FROM cash_banking', [], 0), 0, 'nothing was written by the refused attempt');
+  assert.equal(
+    scalar(w.db, 'SELECT COUNT(*) FROM cash_banking', [], 0),
+    0,
+    'nothing was written by the refused attempt',
+  );
   const row = bank(w, 180, 'SLIP-002', 'Change given to a trader out of the float');
   assert.equal(row.expectedKes, 200);
   assert.equal(row.bankedKes + row.varianceKes, 200);
-  const v = all<{ kind: string; amount_kes: number; reason: string }>(w.db, 'SELECT kind, amount_kes, reason FROM variances').map((r) => ({ ...r }));
-  assert.deepEqual(v, [{ kind: 'shortage', amount_kes: 20, reason: 'Change given to a trader out of the float' }]);
-  assert.equal(scalar(w.db, "SELECT COALESCE(SUM(amount_kes),0) FROM journal_lines WHERE account = '5200' AND side = 'D'", [], 0), 20);
+  const v = all<{ kind: string; amount_kes: number; reason: string }>(
+    w.db,
+    'SELECT kind, amount_kes, reason FROM variances',
+  ).map((r) => ({ ...r }));
+  assert.deepEqual(v, [
+    { kind: 'shortage', amount_kes: 20, reason: 'Change given to a trader out of the float' },
+  ]);
+  assert.equal(
+    scalar(
+      w.db,
+      "SELECT COALESCE(SUM(amount_kes),0) FROM journal_lines WHERE account = '5200' AND side = 'D'",
+      [],
+      0,
+    ),
+    20,
+  );
   assert.throws(() => all(w.db, 'DELETE FROM variances'), /append-only/);
   books(w);
 });
@@ -99,7 +137,18 @@ test('banking is limited to the market the supervisor is assigned to', async () 
   const w = await makeWorld();
   cash(w, 'A1');
   const other = w.as({ ...w.actors.sup, marketIds: [w.market2Id] });
-  rejects(() => recordBanking(other, { marketId: w.marketId, collectorId: w.users.c1, forDate: '2026-03-02', bankedKes: 50, slipRef: 'SLIP-009', reason: '' }), 'forbidden');
+  rejects(
+    () =>
+      recordBanking(other, {
+        marketId: w.marketId,
+        collectorId: w.users.c1,
+        forDate: '2026-03-02',
+        bankedKes: 50,
+        slipRef: 'SLIP-009',
+        reason: '',
+      }),
+    'forbidden',
+  );
 });
 
 test('property: any mix of cash, holds and banking keeps every book check true', async () => {
@@ -107,8 +156,17 @@ test('property: any mix of cash, holds and banking keeps every book check true',
     fc.asyncProperty(
       fc.array(
         fc.oneof(
-          fc.record({ op: fc.constant('cash' as const), stall: fc.constantFrom('A1', 'A2', 'A3', 'A4', 'B1', 'B2'), day: fc.integer({ min: 0, max: 3 }), mode: fc.constantFrom('live', 'taken' as const) }),
-          fc.record({ op: fc.constant('bank' as const), day: fc.integer({ min: 0, max: 3 }), short: fc.integer({ min: -20, max: 60 }) }),
+          fc.record({
+            op: fc.constant('cash' as const),
+            stall: fc.constantFrom('A1', 'A2', 'A3', 'A4', 'B1', 'B2'),
+            day: fc.integer({ min: 0, max: 3 }),
+            mode: fc.constantFrom('live', 'taken' as const),
+          }),
+          fc.record({
+            op: fc.constant('bank' as const),
+            day: fc.integer({ min: 0, max: 3 }),
+            short: fc.integer({ min: -20, max: 60 }),
+          }),
         ),
         { minLength: 1, maxLength: 25 },
       ),
@@ -120,16 +178,33 @@ test('property: any mix of cash, holds and banking keeps every book check true',
           w.clock.set(d);
           try {
             if (o.op === 'cash')
-              recordFee(w.collector, { stallId: w.stalls[o.stall] as number, kind: 'day', channel: 'cash', sourceRef: ref(), mode: o.mode, collectorId: w.users.c1 });
+              recordFee(w.collector, {
+                stallId: w.stalls[o.stall] as number,
+                kind: 'day',
+                channel: 'cash',
+                sourceRef: ref(),
+                mode: o.mode,
+                collectorId: w.users.c1,
+              });
             else {
               const row = cashAwaiting(w.db, w.marketId).rows.find((r) => r.forDate === d);
-              if (row) bank(w, Math.max(0, row.outstandingKes - o.short), `SLIP-${(slip += 1)}`, 'checked', d);
+              if (row)
+                bank(
+                  w,
+                  Math.max(0, row.outstandingKes - o.short),
+                  `SLIP-${(slip += 1)}`,
+                  'checked',
+                  d,
+                );
             }
           } catch (e) {
             assert.ok(e instanceof HttpError);
           }
         }
-        assert.deepEqual(verifyBooks(w.db).checks.filter((c) => !c.ok), []);
+        assert.deepEqual(
+          verifyBooks(w.db).checks.filter((c) => !c.ok),
+          [],
+        );
       },
     ),
     { numRuns: 30 },

@@ -23,16 +23,30 @@ export interface CloseResult {
  * stored as they stand, so a printed report does not change later; from then on no new fee can be recorded for the
  * day, and money that arrives late is held for an officer instead.
  */
-export function closeDay(ctx: Ctx, input: { marketId: number; date: string; overrideNote?: string }): CloseResult {
+export function closeDay(
+  ctx: Ctx,
+  input: { marketId: number; date: string; overrideNote?: string },
+): CloseResult {
   assertMarket(ctx, input.marketId);
   return tx(ctx.db, () => {
     const market = getMarket(ctx.db, input.marketId);
     const today = nairobiDate(ctx.now());
-    if (input.date > today) throw unprocessable('A day cannot be closed before it has started.', 'date');
-    if (get(ctx.db, `SELECT id FROM periods WHERE market_id = ? AND kind = 'day' AND key = ?`, market.id, input.date))
+    if (input.date > today)
+      throw unprocessable('A day cannot be closed before it has started.', 'date');
+    if (
+      get(
+        ctx.db,
+        `SELECT id FROM periods WHERE market_id = ? AND kind = 'day' AND key = ?`,
+        market.id,
+        input.date,
+      )
+    )
       throw conflict(`${formatDate(input.date)} is already closed.`, 'already_closed');
     if (!isMarketDay(calendarFor(ctx.db, market), input.date))
-      throw unprocessable('The market was not trading on that day, so there is nothing to close.', 'date');
+      throw unprocessable(
+        'The market was not trading on that day, so there is nothing to close.',
+        'date',
+      );
     const waiting = scalar<number>(
       ctx.db,
       `SELECT COUNT(*) FROM payment_requests WHERE market_id = ? AND biz_date = ? AND status IN ('creating','pending')`,
@@ -51,10 +65,18 @@ export function closeDay(ctx: Ctx, input: { marketId: number; date: string; over
         `${open.map((o) => o.name).join(', ')} ${open.length === 1 ? 'has' : 'have'} not signed off. Ask for the sign-off, or write why the day is closed without it.`,
         'rounds_open',
       );
-    const figures = figuresForRange(ctx.db, market, input.date, input.date, today).get(input.date) as DayFigures;
+    const figures = figuresForRange(ctx.db, market, input.date, input.date, today).get(
+      input.date,
+    ) as DayFigures;
     const cash = cashRows(ctx.db, market.id)
       .filter((r) => r.forDate === input.date)
-      .map((r) => ({ collectorId: r.collectorId, name: r.collectorName, collectedKes: r.collectedKes, bankedKes: r.accountedKes, shortageKes: r.outstandingKes }));
+      .map((r) => ({
+        collectorId: r.collectorId,
+        name: r.collectorName,
+        collectedKes: r.collectedKes,
+        bankedKes: r.accountedKes,
+        shortageKes: r.outstandingKes,
+      }));
     const snapshot = {
       figures: { ...figures, closed: true },
       exceptionsOpen: openExceptionCount(ctx, market.id),
@@ -73,7 +95,11 @@ export function closeDay(ctx: Ctx, input: { marketId: number; date: string; over
       open.length > 0 ? note : '',
       JSON.stringify(snapshot),
     );
-    audit(ctx, 'day.close', 'market_day', `${market.code}:${input.date}`, { expected: figures.expectedKes, net: figures.netKes, override: open.length > 0 });
+    audit(ctx, 'day.close', 'market_day', `${market.code}:${input.date}`, {
+      expected: figures.expectedKes,
+      net: figures.netKes,
+      override: open.length > 0,
+    });
     return { kind: 'day', key: input.date, closedAt: ctx.now() };
   });
 }
@@ -85,15 +111,29 @@ export function closeMonth(ctx: Ctx, input: { marketId: number; period: string }
     const market = getMarket(ctx.db, input.marketId);
     const today = nairobiDate(ctx.now());
     const last = lastOfPeriod(input.period);
-    if (last >= today) throw unprocessable('A month can be closed only after it has ended.', 'period');
-    if (get(ctx.db, `SELECT id FROM periods WHERE market_id = ? AND kind = 'month' AND key = ?`, market.id, input.period))
+    if (last >= today)
+      throw unprocessable('A month can be closed only after it has ended.', 'period');
+    if (
+      get(
+        ctx.db,
+        `SELECT id FROM periods WHERE market_id = ? AND kind = 'month' AND key = ?`,
+        market.id,
+        input.period,
+      )
+    )
       throw conflict('That month is already closed.', 'already_closed');
     const cal = calendarFor(ctx.db, market);
     const closed = new Set(
-      all<{ key: string }>(ctx.db, `SELECT key FROM periods WHERE market_id = ? AND kind = 'day' AND key LIKE ?`, market.id, `${input.period}-%`).map((r) => r.key),
+      all<{ key: string }>(
+        ctx.db,
+        `SELECT key FROM periods WHERE market_id = ? AND kind = 'day' AND key LIKE ?`,
+        market.id,
+        `${input.period}-%`,
+      ).map((r) => r.key),
     );
     const missing: string[] = [];
-    for (let d = `${input.period}-01`; d <= last; d = addDays(d, 1)) if (isMarketDay(cal, d) && !closed.has(d)) missing.push(d);
+    for (let d = `${input.period}-01`; d <= last; d = addDays(d, 1))
+      if (isMarketDay(cal, d) && !closed.has(d)) missing.push(d);
     if (missing.length > 0)
       throw conflict(
         `${missing.length} trading day${missing.length === 1 ? '' : 's'} in that month ${missing.length === 1 ? 'is' : 'are'} not closed yet, starting with ${formatDate(missing[0] as string)}.`,
@@ -107,7 +147,9 @@ export function closeMonth(ctx: Ctx, input: { marketId: number; period: string }
       collectedKes: sum((d) => d.collectedKes),
       refundsKes: sum((d) => d.refundsKes),
       netKes: sum((d) => d.netKes),
-      days: days.filter((d) => d.marketDay).map((d) => ({ date: d.date, expectedKes: d.expectedKes, netKes: d.netKes })),
+      days: days
+        .filter((d) => d.marketDay)
+        .map((d) => ({ date: d.date, expectedKes: d.expectedKes, netKes: d.netKes })),
       closedByName: ctx.actor.name,
     };
     insert(
@@ -120,7 +162,9 @@ export function closeMonth(ctx: Ctx, input: { marketId: number; period: string }
       ctx.actor.id,
       JSON.stringify(snapshot),
     );
-    audit(ctx, 'month.close', 'market_month', `${market.code}:${input.period}`, { net: snapshot.netKes });
+    audit(ctx, 'month.close', 'market_month', `${market.code}:${input.period}`, {
+      net: snapshot.netKes,
+    });
     return { kind: 'month', key: input.period, closedAt: ctx.now() };
   });
 }

@@ -66,7 +66,15 @@ export async function makeWorld(date = '2026-03-02'): Promise<World> {
   const clock = fixedClock(date);
   const hash = 'pbkdf2-sha256$1$00$00';
   const user = (username: string, role: string) =>
-    insert(db, 'INSERT INTO users (username, name, role, pin_hash, created_at) VALUES (?,?,?,?,?)', username, username, role, hash, clock.now());
+    insert(
+      db,
+      'INSERT INTO users (username, name, role, pin_hash, created_at) VALUES (?,?,?,?,?)',
+      username,
+      username,
+      role,
+      hash,
+      clock.now(),
+    );
   const users = {
     c1: user('collector1', 'collector'),
     c2: user('collector2', 'collector'),
@@ -76,9 +84,23 @@ export async function makeWorld(date = '2026-03-02'): Promise<World> {
     aud: user('auditor', 'auditor'),
   };
   const base: Actor = { id: null, name: '', role: 'officer', marketIds: [] };
-  const setup: Ctx = { db, now: clock.now, actor: { ...base, id: users.off, marketIds: [1, 2] }, requestId: 't', keys };
-  const marketId = addMarket(setup, { code: 'SKU', name: 'Soko Kuu', tradingDays: tradingMask([0, 1, 2, 3, 4, 5]) });
-  const market2Id = addMarket(setup, { code: 'DRB', name: 'Daraja Bora', tradingDays: tradingMask([0, 1, 2, 3, 4, 5, 6]) });
+  const setup: Ctx = {
+    db,
+    now: clock.now,
+    actor: { ...base, id: users.off, marketIds: [1, 2] },
+    requestId: 't',
+    keys,
+  };
+  const marketId = addMarket(setup, {
+    code: 'SKU',
+    name: 'Soko Kuu',
+    tradingDays: tradingMask([0, 1, 2, 3, 4, 5]),
+  });
+  const market2Id = addMarket(setup, {
+    code: 'DRB',
+    name: 'Daraja Bora',
+    tradingDays: tradingMask([0, 1, 2, 3, 4, 5, 6]),
+  });
   insert(db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', users.c1, marketId);
   insert(db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', users.c2, marketId);
   insert(db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', users.c3, market2Id);
@@ -94,7 +116,14 @@ export async function makeWorld(date = '2026-03-02'): Promise<World> {
   };
   for (const [type, [d, w, m]] of Object.entries(rates))
     for (const id of [marketId, market2Id])
-      addSchedule(setup, { marketId: id, stallType: type as StallType, effectiveFrom: '2026-01-01', dailyKes: d, weeklyKes: w, monthlyKes: m });
+      addSchedule(setup, {
+        marketId: id,
+        stallType: type as StallType,
+        effectiveFrom: '2026-01-01',
+        dailyKes: d,
+        weeklyKes: w,
+        monthlyKes: m,
+      });
   const layout: [string, StallType][] = [
     ['A1', 'mat'],
     ['A2', 'mat'],
@@ -109,8 +138,18 @@ export async function makeWorld(date = '2026-03-02'): Promise<World> {
   ];
   const stalls: Record<string, number> = {};
   for (const [no, type] of layout)
-    stalls[no] = await addStall(setup, { marketId, no, stallType: type, trader: { firstName: `Trader ${no}`, phone: PHONE } });
-  stalls['D1'] = await addStall(setup, { marketId: market2Id, no: 'A1', stallType: 'mat', trader: { firstName: 'Trader D1' } });
+    stalls[no] = await addStall(setup, {
+      marketId,
+      no,
+      stallType: type,
+      trader: { firstName: `Trader ${no}`, phone: PHONE },
+    });
+  stalls['D1'] = await addStall(setup, {
+    marketId: market2Id,
+    no: 'A1',
+    stallType: 'mat',
+    trader: { firstName: 'Trader D1' },
+  });
   const actors = {
     c1: { id: users.c1, name: 'Collector One', role: 'collector', marketIds: [marketId] },
     c2: { id: users.c2, name: 'Collector Two', role: 'collector', marketIds: [marketId] },

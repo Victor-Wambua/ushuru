@@ -141,10 +141,7 @@ describe('gateway client contract', () => {
       );
       const gw = createHttpGateway({ baseUrl: 'https://gw.example', key: 'pk_test' }, () => f);
       await assert.rejects(
-        gw.createPayment(
-          { amount: 1, phone: '254712000111', reference: 'KD1' },
-          'ushuru-key-0002',
-        ),
+        gw.createPayment({ amount: 1, phone: '254712000111', reference: 'KD1' }, 'ushuru-key-0002'),
         (e: unknown) => {
           assert.ok(e instanceof GatewayError);
           assert.equal(e.status, status);

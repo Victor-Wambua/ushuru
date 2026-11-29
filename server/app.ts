@@ -8,7 +8,13 @@ import { COOKIE_NAME, csrfOk, loadSession, login, logout } from './auth.ts';
 import type { Config } from './config.ts';
 import { all, get } from './db/core.ts';
 import type { Db } from './db/core.ts';
-import { cashAwaiting, listBanking, listVariances, myCash, recordBanking } from './domain/banking.ts';
+import {
+  cashAwaiting,
+  listBanking,
+  listVariances,
+  myCash,
+  recordBanking,
+} from './domain/banking.ts';
 import { verifyBooks } from './domain/books.ts';
 import { creditBalance, quoteOptions, recordFee } from './domain/charge.ts';
 import { closeDay, closeMonth } from './domain/closing.ts';
@@ -16,15 +22,46 @@ import { PUBLIC_ACTOR, type Actor, type Ctx } from './domain/context.ts';
 import { flagStall, listExceptions, raiseDispute, resolveException } from './domain/exceptions.ts';
 import type { Keys } from './domain/keys.ts';
 import { trialBalance } from './domain/journal.ts';
-import { abandonPayRequest, createPayRequest, listPayRequests, refreshPayRequest, requestRow, type Gateways } from './domain/payRequests.ts';
+import {
+  abandonPayRequest,
+  createPayRequest,
+  listPayRequests,
+  refreshPayRequest,
+  requestRow,
+  type Gateways,
+} from './domain/payRequests.ts';
 import { receiptById, verifyCode } from './domain/receipts.ts';
-import { getMarket, getStall, listMarkets, marketByCode, scheduleRows, stallByNo, stallsOf } from './domain/register.ts';
+import {
+  getMarket,
+  getStall,
+  listMarkets,
+  marketByCode,
+  scheduleRows,
+  stallByNo,
+  stallsOf,
+} from './domain/register.ts';
 import { dashboard, reportSnapshot } from './domain/reports.ts';
 import { acknowledgeRound, ensureRound, roundView } from './domain/rounds.ts';
 import { assertMarket } from './domain/scope.ts';
-import { addCalendarDay, addExemption, addSchedule, addStall, addWaiver, eraseTrader, setStallStatus } from './domain/setup.ts';
+import {
+  addCalendarDay,
+  addExemption,
+  addSchedule,
+  addStall,
+  addWaiver,
+  eraseTrader,
+  setStallStatus,
+} from './domain/setup.ts';
 import { randomHex, sha256Hex } from './lib/crypto.ts';
-import { badRequest, conflict, forbidden, HttpError, notFound, unauthorized, unprocessable } from './lib/errors.ts';
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  HttpError,
+  notFound,
+  unauthorized,
+  unprocessable,
+} from './lib/errors.ts';
 import { hit } from './lib/rateLimit.ts';
 import * as v from './lib/validate.ts';
 
@@ -40,7 +77,13 @@ export interface AppDeps {
 }
 
 type Env = {
-  Variables: { ctx: Ctx; csrf: string; text: string; requestId: string; sessionState: 'ok' | 'idle' | 'none' };
+  Variables: {
+    ctx: Ctx;
+    csrf: string;
+    text: string;
+    requestId: string;
+    sessionState: 'ok' | 'idle' | 'none';
+  };
 };
 type C = Context<Env>;
 
@@ -61,7 +104,14 @@ const CSP = [
 
 const PROVIDERS = ['simulator', 'gateway', 'sandbox'] as const;
 
-export function createApp({ db, config, keys, now = Date.now, sessionNow, gateways = {} }: AppDeps) {
+export function createApp({
+  db,
+  config,
+  keys,
+  now = Date.now,
+  sessionNow,
+  gateways = {},
+}: AppDeps) {
   const sNow = sessionNow ?? now;
   const app = new Hono<Env>();
   const running = new Map<string, Promise<void>>();
@@ -99,7 +149,8 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       const len = Number(c.req.header('content-length') ?? 0);
       if (len > MAX_BODY) throw new HttpError(413, 'too_large', 'That request is too large.');
       const text = await c.req.text();
-      if (text.length > MAX_BODY) throw new HttpError(413, 'too_large', 'That request is too large.');
+      if (text.length > MAX_BODY)
+        throw new HttpError(413, 'too_large', 'That request is too large.');
       c.set('text', text);
     }
     const session = await loadSession(db, config, sNow, getCookie(c, COOKIE_NAME));
@@ -108,7 +159,11 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       c.set('ctx', { db, now, actor: session.actor, requestId, keys });
       c.set('csrf', session.csrf);
       c.set('sessionState', 'ok');
-      if (mutating && !c.req.path.startsWith('/api/public/') && !csrfOk(c.req.header('x-csrf-token'), session.csrf))
+      if (
+        mutating &&
+        !c.req.path.startsWith('/api/public/') &&
+        !csrfOk(c.req.header('x-csrf-token'), session.csrf)
+      )
         throw forbidden('Your page is out of date. Reload and try again.');
     } else {
       c.set('sessionState', session === 'idle' ? 'idle' : 'none');
@@ -121,20 +176,31 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     if (!ctx) {
       if (c.get('sessionState') === 'idle') {
         deleteCookie(c, COOKIE_NAME, { path: '/' });
-        throw new HttpError(401, 'session_locked', 'You were signed out after a few minutes of no activity. Sign in again.');
+        throw new HttpError(
+          401,
+          'session_locked',
+          'You were signed out after a few minutes of no activity. Sign in again.',
+        );
       }
       throw unauthorized();
     }
     return ctx;
   };
   /** A visitor on the pay and verify pages: no session, no market, and only the public routes use this. */
-  const publicCtx = (c: C): Ctx => ({ db, now, actor: PUBLIC_ACTOR, requestId: c.get('requestId'), keys });
+  const publicCtx = (c: C): Ctx => ({
+    db,
+    now,
+    actor: PUBLIC_ACTOR,
+    requestId: c.get('requestId'),
+    keys,
+  });
   const perm =
     (...ps: Permission[]): MiddlewareHandler<Env> =>
     async (c, next) => {
       const ctx = ctxOf(c);
       const role = ctx.actor.role;
-      if (role === 'public' || !ps.some((p) => can(role, p))) throw forbidden(`Your role (${role}) cannot do that.`);
+      if (role === 'public' || !ps.some((p) => can(role, p)))
+        throw forbidden(`Your role (${role}) cannot do that.`);
       await next();
     };
   const json = (c: C): Record<string, unknown> => {
@@ -158,7 +224,11 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     const actorId = (c.get('ctx') as Ctx | undefined)?.actor.id ?? 'public';
     const key = c.req.header('idempotency-key') ?? '';
     if (!/^[\x21-\x7e]{8,128}$/.test(key))
-      throw badRequest('Send an Idempotency-Key header of 8 to 128 characters.', undefined, 'idempotency_key_required');
+      throw badRequest(
+        'Send an Idempotency-Key header of 8 to 128 characters.',
+        undefined,
+        'idempotency_key_required',
+      );
     const scope = `${actorId}|${c.req.method} ${c.req.path}`;
     const hash = await sha256Hex(c.get('text'));
     const id = `${scope}|${key}`;
@@ -171,7 +241,11 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       scope,
     );
     if (stored) {
-      if (stored.request_hash !== hash) throw conflict('That Idempotency-Key was already used for a different request.', 'idempotency_conflict');
+      if (stored.request_hash !== hash)
+        throw conflict(
+          'That Idempotency-Key was already used for a different request.',
+          'idempotency_conflict',
+        );
       return new Response(stored.response, {
         status: stored.status,
         headers: { 'Content-Type': 'application/json', 'Idempotent-Replayed': 'true' },
@@ -184,14 +258,9 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       const res = c.res;
       if (res.status >= 200 && res.status < 300) {
         const body = await res.clone().text();
-        db.prepare('INSERT OR IGNORE INTO idempotency_keys (key, scope, request_hash, status, response, created_at) VALUES (?,?,?,?,?,?)').run(
-          key,
-          scope,
-          hash,
-          res.status,
-          body,
-          sNow(),
-        );
+        db.prepare(
+          'INSERT OR IGNORE INTO idempotency_keys (key, scope, request_hash, status, response, created_at) VALUES (?,?,?,?,?,?)',
+        ).run(key, scope, hash, res.status, body, sNow());
       }
     } finally {
       running.delete(id);
@@ -222,7 +291,13 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
   app.post('/api/auth/login', async (c) => {
     const body = json(c);
     v.only(body, ['username', 'pin']);
-    const s = await login(db, config, sNow, v.str(body, 'username', { max: 40 }), typeof body.pin === 'string' ? body.pin : '');
+    const s = await login(
+      db,
+      config,
+      sNow,
+      v.str(body, 'username', { max: 40 }),
+      typeof body.pin === 'string' ? body.pin : '',
+    );
     setCookie(c, COOKIE_NAME, s.token, {
       httpOnly: true,
       secure: true,
@@ -232,7 +307,16 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     });
     db.prepare(
       `INSERT INTO audit_log (at, actor_id, actor_name, actor_role, action, entity, entity_id, request_id) VALUES (?,?,?,?,?,?,?,?)`,
-    ).run(now(), s.actor.id, s.actor.name, s.actor.role, 'auth.login', 'user', String(s.actor.id), 'login');
+    ).run(
+      now(),
+      s.actor.id,
+      s.actor.name,
+      s.actor.role,
+      'auth.login',
+      'user',
+      String(s.actor.id),
+      'login',
+    );
     return ok(c, { csrf: s.csrf, user: publicUser(s.actor) });
   });
   app.post('/api/auth/logout', async (c) => {
@@ -300,9 +384,14 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     let receivedAt: number | undefined;
     if (b.collectedAt !== undefined) {
       const t = b.collectedAt;
-      if (typeof t !== 'number' || !Number.isSafeInteger(t)) throw badRequest('That time is not valid.', 'collectedAt');
+      if (typeof t !== 'number' || !Number.isSafeInteger(t))
+        throw badRequest('That time is not valid.', 'collectedAt');
       if (t < now() - MAX_OFFLINE_AGE_MS)
-        throw unprocessable('That cash was taken more than two days ago. Ask your supervisor to deal with it.', 'collectedAt', 'too_old');
+        throw unprocessable(
+          'That cash was taken more than two days ago. Ask your supervisor to deal with it.',
+          'collectedAt',
+          'too_old',
+        );
       receivedAt = Math.min(t, now());
     }
     const r = recordFee(ctx, {
@@ -358,14 +447,24 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       today,
       creditKes: creditBalance(db, stall.id),
       options: quoteOptions(db, market, stall, today),
-      requests: listPayRequests(ctx, stall.id).filter((r) => r.status === 'pending' || r.status === 'creating'),
-      recent: all<{ id: number }>(db, `SELECT r.id FROM receipts r WHERE r.stall_id = ? ORDER BY r.id DESC LIMIT 8`, stall.id).map((r) => receiptById(db, r.id)),
+      requests: listPayRequests(ctx, stall.id).filter(
+        (r) => r.status === 'pending' || r.status === 'creating',
+      ),
+      recent: all<{ id: number }>(
+        db,
+        `SELECT r.id FROM receipts r WHERE r.stall_id = ? ORDER BY r.id DESC LIMIT 8`,
+        stall.id,
+      ).map((r) => receiptById(db, r.id)),
     });
   });
   app.post('/api/stalls/:id/flag', perm('stall.flag'), idem, (c) => {
     const b = json(c);
     v.only(b, ['reason']);
-    return ok(c, { id: flagStall(ctxOf(c), idOf(c), v.str(b, 'reason', { min: 3, max: 200 })) }, 201);
+    return ok(
+      c,
+      { id: flagStall(ctxOf(c), idOf(c), v.str(b, 'reason', { min: 3, max: 200 })) },
+      201,
+    );
   });
   app.post('/api/stalls/:id/status', perm('stall.status'), idem, (c) => {
     const b = json(c);
@@ -381,7 +480,11 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
   });
   app.get('/api/receipts/:id', perm('report.view'), (c) => {
     const ctx = ctxOf(c);
-    const r = get<{ market_id: number }>(db, 'SELECT market_id FROM receipts WHERE id = ?', idOf(c));
+    const r = get<{ market_id: number }>(
+      db,
+      'SELECT market_id FROM receipts WHERE id = ?',
+      idOf(c),
+    );
     if (!r) throw notFound('We could not find that receipt.');
     assertMarket(ctx, r.market_id);
     return ok(c, receiptById(db, idOf(c)));
@@ -426,12 +529,22 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
   app.post('/api/days/close', perm('day.close'), idem, (c) => {
     const b = json(c);
     v.only(b, ['market', 'date', 'overrideNote']);
-    return ok(c, closeDay(ctxOf(c), { marketId: v.id(b.market, 'market'), date: v.date(b, 'date'), overrideNote: v.str(b, 'overrideNote', { optional: true, max: 300 }) }));
+    return ok(
+      c,
+      closeDay(ctxOf(c), {
+        marketId: v.id(b.market, 'market'),
+        date: v.date(b, 'date'),
+        overrideNote: v.str(b, 'overrideNote', { optional: true, max: 300 }),
+      }),
+    );
   });
   app.post('/api/months/close', perm('day.close'), idem, (c) => {
     const b = json(c);
     v.only(b, ['market', 'period']);
-    return ok(c, closeMonth(ctxOf(c), { marketId: v.id(b.market, 'market'), period: v.period(b, 'period') }));
+    return ok(
+      c,
+      closeMonth(ctxOf(c), { marketId: v.id(b.market, 'market'), period: v.period(b, 'period') }),
+    );
   });
   app.get('/api/reports/:kind/:key', perm('report.view'), (c) => {
     const ctx = ctxOf(c);
@@ -463,7 +576,9 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       resolveException(ctxOf(c), idOf(c), {
         resolution: v.str(b, 'resolution', { max: 30 }),
         note: v.str(b, 'note', { optional: true, max: 300 }),
-        ...(b.targetStall === undefined ? {} : { targetStall: v.str(b, 'targetStall', { max: 6, optional: true }) }),
+        ...(b.targetStall === undefined
+          ? {}
+          : { targetStall: v.str(b, 'targetStall', { max: 6, optional: true }) }),
       }),
     );
   });
@@ -473,8 +588,16 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     const ctx = ctxOf(c);
     const verified = verifyCode(db, keys, v.str(b, 'code', { max: 40 }));
     if (!verified.valid) throw unprocessable('No receipt matches that code.', 'code', 'not_found');
-    const rec = get<{ id: number }>(db, 'SELECT id FROM receipts WHERE series = ? AND no = ?', ...splitNo(verified.receiptNo));
-    return ok(c, { id: raiseDispute(ctx, rec?.id ?? 0, v.str(b, 'note', { min: 5, max: 300 })) }, 201);
+    const rec = get<{ id: number }>(
+      db,
+      'SELECT id FROM receipts WHERE series = ? AND no = ?',
+      ...splitNo(verified.receiptNo),
+    );
+    return ok(
+      c,
+      { id: raiseDispute(ctx, rec?.id ?? 0, v.str(b, 'note', { min: 5, max: 300 })) },
+      201,
+    );
   });
   app.post('/api/waivers', perm('waiver.create'), idem, (c) => {
     const b = json(c);
@@ -483,7 +606,8 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       c,
       addWaiver(ctxOf(c), {
         marketId: v.id(b.market, 'market'),
-        sectionId: b.sectionId === null || b.sectionId === undefined ? null : v.id(b.sectionId, 'sectionId'),
+        sectionId:
+          b.sectionId === null || b.sectionId === undefined ? null : v.id(b.sectionId, 'sectionId'),
         date: v.date(b, 'date'),
         reason: v.str(b, 'reason', { min: 3, max: 200 }),
       }),
@@ -495,7 +619,14 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     v.only(b, ['stallId', 'fromDate', 'toDate', 'reason']);
     return ok(
       c,
-      { id: addExemption(ctxOf(c), { stallId: v.id(b.stallId, 'stallId'), fromDate: v.date(b, 'fromDate'), toDate: v.date(b, 'toDate'), reason: v.str(b, 'reason', { min: 3, max: 200 }) }) },
+      {
+        id: addExemption(ctxOf(c), {
+          stallId: v.id(b.stallId, 'stallId'),
+          fromDate: v.date(b, 'fromDate'),
+          toDate: v.date(b, 'toDate'),
+          reason: v.str(b, 'reason', { min: 3, max: 200 }),
+        }),
+      },
       201,
     );
   });
@@ -506,11 +637,24 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     const marketId = marketParam(c, ctx);
     const market = getMarket(db, marketId);
     return ok(c, {
-      market: { id: market.id, code: market.code, name: market.name, tradingDays: market.tradingDays },
-      sections: all(db, 'SELECT id, code, name FROM sections WHERE market_id = ? ORDER BY code', marketId),
+      market: {
+        id: market.id,
+        code: market.code,
+        name: market.name,
+        tradingDays: market.tradingDays,
+      },
+      sections: all(
+        db,
+        'SELECT id, code, name FROM sections WHERE market_id = ? ORDER BY code',
+        marketId,
+      ),
       stalls: stallsOf(db, marketId),
       schedules: scheduleRows(db, marketId),
-      calendar: all(db, `SELECT date, kind, note FROM market_calendar WHERE market_id = ? ORDER BY date DESC LIMIT 30`, marketId),
+      calendar: all(
+        db,
+        `SELECT date, kind, note FROM market_calendar WHERE market_id = ? ORDER BY date DESC LIMIT 30`,
+        marketId,
+      ),
       waivers: all(
         db,
         `SELECT w.date, w.reason, s.name AS section FROM waivers w LEFT JOIN sections s ON s.id = w.section_id WHERE w.market_id = ? ORDER BY w.date DESC LIMIT 20`,
@@ -584,11 +728,20 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
       ),
     ),
   );
-  app.get('/api/books', perm('audit.view'), (c) => ok(c, { report: verifyBooks(db), trialBalance: trialBalance(db) }));
+  app.get('/api/books', perm('audit.view'), (c) =>
+    ok(c, { report: verifyBooks(db), trialBalance: trialBalance(db) }),
+  );
 
   // ---- public: pay a stall fee and verify a receipt, with no sign-in ---------------------------------
   app.get('/api/public/markets', (c) => {
-    hit(db, sNow(), `public:markets:${clientKey(c)}`, 120, 600_000, 'Too many requests. Wait a few minutes and try again.');
+    hit(
+      db,
+      sNow(),
+      `public:markets:${clientKey(c)}`,
+      120,
+      600_000,
+      'Too many requests. Wait a few minutes and try again.',
+    );
     return ok(c, {
       markets: listMarkets(db).map((m) => ({ code: m.code, name: m.name })),
       providers: Object.keys(gateways),
@@ -597,10 +750,22 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     });
   });
   app.get('/api/public/quote', (c) => {
-    hit(db, sNow(), `public:quote:${clientKey(c)}`, 60, 600_000, 'Too many lookups. Wait a few minutes and try again.');
+    hit(
+      db,
+      sNow(),
+      `public:quote:${clientKey(c)}`,
+      60,
+      600_000,
+      'Too many lookups. Wait a few minutes and try again.',
+    );
     const market = marketByCode(db, c.req.query('market') ?? '');
-    const stall = market ? stallByNo(db, market.id, (c.req.query('stall') ?? '').trim()) : undefined;
-    if (!market || !stall) throw notFound('There is no such stall in that market. Check the stall number on the stall itself.');
+    const stall = market
+      ? stallByNo(db, market.id, (c.req.query('stall') ?? '').trim())
+      : undefined;
+    if (!market || !stall)
+      throw notFound(
+        'There is no such stall in that market. Check the stall number on the stall itself.',
+      );
     const today = nairobiDate(now());
     return ok(c, {
       market: { code: market.code, name: market.name },
@@ -612,7 +777,14 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     });
   });
   app.post('/api/public/pay', idem, async (c) => {
-    hit(db, sNow(), `public:pay:${clientKey(c)}`, 12, 600_000, 'Too many payment attempts from this device. Wait a few minutes.');
+    hit(
+      db,
+      sNow(),
+      `public:pay:${clientKey(c)}`,
+      12,
+      600_000,
+      'Too many payment attempts from this device. Wait a few minutes.',
+    );
     const b = json(c);
     v.only(b, ['market', 'stall', 'kind', 'phone', 'provider', 'scenario', 'sandboxAcknowledged']);
     const market = marketByCode(db, v.str(b, 'market', { max: 3 }));
@@ -632,44 +804,116 @@ export function createApp({ db, config, keys, now = Date.now, sessionNow, gatewa
     return ok(c, { ...view, token: row?.public_token ?? null }, 202);
   });
   app.get('/api/public/pay/:id', async (c) => {
-    hit(db, sNow(), `public:poll:${clientKey(c)}`, 600, 600_000, 'Too many requests. Wait a minute and try again.');
+    hit(
+      db,
+      sNow(),
+      `public:poll:${clientKey(c)}`,
+      600,
+      600_000,
+      'Too many requests. Wait a minute and try again.',
+    );
     const row = requestRow(db, c.req.param('id'));
     const token = c.req.query('token') ?? '';
     // The same answer for a wrong id and a wrong token, so request ids cannot be probed.
-    if (!row || !row.public_token || row.public_token !== token) throw notFound('We could not find that payment.');
+    if (!row || !row.public_token || row.public_token !== token)
+      throw notFound('We could not find that payment.');
     return ok(c, await refreshPayRequest(publicCtx(c), gateways, row.id));
   });
   app.get('/api/public/verify', (c) => {
     const k = clientKey(c);
-    hit(db, sNow(), `verify:any:${k}`, 120, 600_000, 'Too many checks from this device. Wait a few minutes and try again.');
+    hit(
+      db,
+      sNow(),
+      `verify:any:${k}`,
+      120,
+      600_000,
+      'Too many checks from this device. Wait a few minutes and try again.',
+    );
     const result = verifyCode(db, keys, (c.req.query('code') ?? '').slice(0, 40));
-    if (!result.valid) hit(db, sNow(), `verify:miss:${k}`, 15, 600_000, 'Too many codes that did not match. Wait ten minutes and try again.');
+    if (!result.valid)
+      hit(
+        db,
+        sNow(),
+        `verify:miss:${k}`,
+        15,
+        600_000,
+        'Too many codes that did not match. Wait ten minutes and try again.',
+      );
     return ok(c, result);
   });
   app.post('/api/public/disputes', idem, (c) => {
-    hit(db, sNow(), `public:dispute:${clientKey(c)}`, 5, 3_600_000, 'Too many reports from this device. Wait an hour.');
+    hit(
+      db,
+      sNow(),
+      `public:dispute:${clientKey(c)}`,
+      5,
+      3_600_000,
+      'Too many reports from this device. Wait an hour.',
+    );
     const b = json(c);
     v.only(b, ['code', 'note']);
     const verified = verifyCode(db, keys, v.str(b, 'code', { max: 40 }));
     if (!verified.valid) throw unprocessable('No receipt matches that code.', 'code', 'not_found');
-    const rec = get<{ id: number }>(db, 'SELECT id FROM receipts WHERE series = ? AND no = ?', ...splitNo(verified.receiptNo));
+    const rec = get<{ id: number }>(
+      db,
+      'SELECT id FROM receipts WHERE series = ? AND no = ?',
+      ...splitNo(verified.receiptNo),
+    );
     raiseDispute(publicCtx(c), rec?.id ?? 0, v.str(b, 'note', { min: 5, max: 300 }));
     return ok(c, { ok: true }, 201);
   });
 
-  app.notFound((c) => c.json({ error: { code: 'not_found', message: 'We could not find that.' } }, 404));
+  app.notFound((c) =>
+    c.json({ error: { code: 'not_found', message: 'We could not find that.' } }, 404),
+  );
   app.onError((err, c) => {
     if (err instanceof HttpError) {
       const retry = (err as HttpError & { retryAfterSeconds?: number }).retryAfterSeconds;
       if (retry) c.header('Retry-After', String(retry));
-      return c.json({ error: { code: err.code, message: err.message, ...(err.field ? { field: err.field } : {}) } }, err.status as 400);
+      return c.json(
+        {
+          error: {
+            code: err.code,
+            message: err.message,
+            ...(err.field ? { field: err.field } : {}),
+          },
+        },
+        err.status as 400,
+      );
     }
     const msg = err instanceof Error ? err.message : 'unknown';
     // Database constraint failures are our own rules refusing a write: say so without internals.
-    if (/append-only|exceed|never edited|never deleted|gapless|below zero|only be released|decided once|final|UNIQUE/.test(msg))
-      return c.json({ error: { code: 'rule_violation', message: 'That change would break a money rule, so it was not made.' } }, 409);
-    console.error(JSON.stringify({ level: 'error', requestId: c.get('requestId'), path: c.req.path, message: msg.slice(0, 200) }));
-    return c.json({ error: { code: 'internal', message: 'Something went wrong on our side. Nothing was saved. Try again.' } }, 500);
+    if (
+      /append-only|exceed|never edited|never deleted|gapless|below zero|only be released|decided once|final|UNIQUE/.test(
+        msg,
+      )
+    )
+      return c.json(
+        {
+          error: {
+            code: 'rule_violation',
+            message: 'That change would break a money rule, so it was not made.',
+          },
+        },
+        409,
+      );
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        requestId: c.get('requestId'),
+        path: c.req.path,
+        message: msg.slice(0, 200),
+      }),
+    );
+    return c.json(
+      {
+        error: {
+          code: 'internal',
+          message: 'Something went wrong on our side. Nothing was saved. Try again.',
+        },
+      },
+      500,
+    );
   });
 
   return app;

@@ -9,7 +9,8 @@ import { current } from '../lib/session.ts';
 import { S } from '../strings.ts';
 
 const E = S.eod;
-const money = (n: number, count: number) => h('span', { class: 'nowrap' }, `${formatKes(n)} (${count})`);
+const money = (n: number, count: number) =>
+  h('span', { class: 'nowrap' }, `${formatKes(n)} (${count})`);
 
 export async function endOfDayPage(): Promise<RenderResult> {
   const market = current()?.markets[0];
@@ -41,7 +42,15 @@ export async function endOfDayPage(): Promise<RenderResult> {
       [E.prompt, money(s.prompt.amountKes, s.prompt.count)],
       [E.credit, money(s.credit.amountKes, s.credit.count)],
       [E.held, money(s.held.amountKes, s.held.count)],
-      [E.unpaid, h('span', null, `${s.unpaid.count}, worth `, h('span', { class: 'nowrap' }, formatKes(s.unpaid.feeKes)))],
+      [
+        E.unpaid,
+        h(
+          'span',
+          null,
+          `${s.unpaid.count}, worth `,
+          h('span', { class: 'nowrap' }, formatKes(s.unpaid.feeKes)),
+        ),
+      ],
       [E.toBank, h('strong', { class: 'nowrap' }, formatKes(s.cashToBankKes))],
     ]),
     form,

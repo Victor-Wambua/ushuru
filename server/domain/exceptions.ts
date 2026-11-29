@@ -12,7 +12,8 @@ import { getMarket, getStall, stallByNo } from './register.ts';
 import { assertMarket } from './scope.ts';
 import { setStallStatus } from './setup.ts';
 
-export type ExceptionKind = 'overpayment' | 'late_after_close' | 'gateway_review' | 'waiver_paid' | 'dispute' | 'stall_flag';
+export type ExceptionKind =
+  'overpayment' | 'late_after_close' | 'gateway_review' | 'waiver_paid' | 'dispute' | 'stall_flag';
 
 export const EXCEPTION_LABEL: Record<ExceptionKind, string> = {
   overpayment: 'Paid twice for the same stall and day',
@@ -25,7 +26,11 @@ export const EXCEPTION_LABEL: Record<ExceptionKind, string> = {
 
 const REFUND_OR_CREDIT = [
   { id: 'refund', label: 'Refund', help: 'Pay the money back. It leaves the held balance.' },
-  { id: 'credit', label: 'Keep as credit', help: 'Hold it for the stall. It can pay the next fee without a prompt.' },
+  {
+    id: 'credit',
+    label: 'Keep as credit',
+    help: 'Hold it for the stall. It can pay the next fee without a prompt.',
+  },
 ];
 
 /** What an officer may do with each kind, in plain words. */
@@ -33,20 +38,44 @@ export const RESOLUTIONS: Record<ExceptionKind, { id: string; label: string; hel
   overpayment: REFUND_OR_CREDIT,
   late_after_close: REFUND_OR_CREDIT,
   gateway_review: [
-    { id: 'apply', label: 'Apply the fee', help: 'Only if you can see the money in the M-Pesa statement. The fee is recorded once.' },
+    {
+      id: 'apply',
+      label: 'Apply the fee',
+      help: 'Only if you can see the money in the M-Pesa statement. The fee is recorded once.',
+    },
     { id: 'dismiss', label: 'No money found', help: 'Close it with a note. Nothing is recorded.' },
   ],
   waiver_paid: [
-    { id: 'refund', label: 'Refund the receipt', help: 'The receipt is marked refunded and the stall is unpaid for that day again.' },
-    { id: 'keep', label: 'Keep the payment', help: 'Close it with a note saying why the fee stands.' },
+    {
+      id: 'refund',
+      label: 'Refund the receipt',
+      help: 'The receipt is marked refunded and the stall is unpaid for that day again.',
+    },
+    {
+      id: 'keep',
+      label: 'Keep the payment',
+      help: 'Close it with a note saying why the fee stands.',
+    },
   ],
   dispute: [
-    { id: 'refund', label: 'Refund the receipt', help: 'The receipt is marked refunded and the stall is unpaid for those days again.' },
-    { id: 'move_stall', label: 'Move to the right stall', help: 'The money stays. A new receipt is issued for the stall that should have been charged.' },
+    {
+      id: 'refund',
+      label: 'Refund the receipt',
+      help: 'The receipt is marked refunded and the stall is unpaid for those days again.',
+    },
+    {
+      id: 'move_stall',
+      label: 'Move to the right stall',
+      help: 'The money stays. A new receipt is issued for the stall that should have been charged.',
+    },
     { id: 'no_change', label: 'No change', help: 'Close it with a note. The receipt stands.' },
   ],
   stall_flag: [
-    { id: 'inactive', label: 'Mark the stall inactive', help: 'From today it expects no fee. The history is kept.' },
+    {
+      id: 'inactive',
+      label: 'Mark the stall inactive',
+      help: 'From today it expects no fee. The history is kept.',
+    },
     { id: 'dismiss', label: 'Keep it active', help: 'Close the flag with a note.' },
   ],
 };
@@ -135,10 +164,14 @@ function toView(r: Row): ExceptionView {
   };
 }
 
-export function listExceptions(ctx: Ctx, status: 'open' | 'closed' | 'all' = 'open'): ExceptionView[] {
+export function listExceptions(
+  ctx: Ctx,
+  status: 'open' | 'closed' | 'all' = 'open',
+): ExceptionView[] {
   const markets = ctx.actor.marketIds;
   if (markets.length === 0) return [];
-  const where = status === 'open' ? `e.status = 'open'` : status === 'closed' ? `e.status <> 'open'` : '1 = 1';
+  const where =
+    status === 'open' ? `e.status = 'open'` : status === 'closed' ? `e.status <> 'open'` : '1 = 1';
   return all<Row>(
     ctx.db,
     `${SELECT} WHERE e.market_id IN (${markets.map(() => '?').join(',')}) AND ${where} ORDER BY e.raised_at DESC, e.id DESC LIMIT 200`,
@@ -158,18 +191,32 @@ export const openExceptionCount = (ctx: Ctx, marketId?: number): number => {
 
 const cleanNote = (note: string): string => {
   const n = note.trim();
-  if (n.length < 3) throw unprocessable('Write a short note saying why (at least 3 characters).', 'note');
+  if (n.length < 3)
+    throw unprocessable('Write a short note saying why (at least 3 characters).', 'note');
   if (n.length > 300) throw unprocessable('Keep the note under 300 characters.', 'note');
   return n;
 };
 
 /** The account the money went to, so a refund comes back out of the same place. */
-const refundAccount = (channel: string): '1110' | '1200' => (channel === 'prompt' ? '1110' : '1200');
+const refundAccount = (channel: string): '1110' | '1200' =>
+  channel === 'prompt' ? '1110' : '1200';
 
 /** Refund a recorded receipt: it is marked refunded, the days it covered are free again, and the money leaves revenue. Never edits the receipt. */
-export function refundReceipt(ctx: Ctx, receiptId: number, note: string, exceptionId: number | null): number {
+export function refundReceipt(
+  ctx: Ctx,
+  receiptId: number,
+  note: string,
+  exceptionId: number | null,
+): number {
   return tx(ctx.db, () => {
-    const r = get<{ id: number; market_id: number; stall_id: number; amount_kes: number; is_test: number; payment_id: number }>(
+    const r = get<{
+      id: number;
+      market_id: number;
+      stall_id: number;
+      amount_kes: number;
+      is_test: number;
+      payment_id: number;
+    }>(
       ctx.db,
       'SELECT id, market_id, stall_id, amount_kes, is_test, payment_id FROM receipts WHERE id = ?',
       receiptId,
@@ -178,7 +225,11 @@ export function refundReceipt(ctx: Ctx, receiptId: number, note: string, excepti
     assertMarket(ctx, r.market_id);
     if (receiptStatus(ctx.db, r.id, r.is_test === 1) !== 'valid')
       throw conflict('That receipt is not a valid receipt, so it cannot be refunded.', 'not_valid');
-    const p = get<{ channel: string; biz_date: string }>(ctx.db, 'SELECT channel, biz_date FROM payments WHERE id = ?', r.payment_id);
+    const p = get<{ channel: string; biz_date: string }>(
+      ctx.db,
+      'SELECT channel, biz_date FROM payments WHERE id = ?',
+      r.payment_id,
+    );
     const today = nairobiDate(ctx.now());
     const adjId = insert(
       ctx.db,
@@ -214,7 +265,15 @@ export function refundReceipt(ctx: Ctx, receiptId: number, note: string, excepti
           { account: '2100', side: 'C', amount: r.amount_kes },
         ],
       });
-      insert(ctx.db, 'INSERT INTO credits (stall_id, amount_kes, kind, ref, at) VALUES (?,?,?,?,?)', r.stall_id, r.amount_kes, 'add', `adjustment:${adjId}`, ctx.now());
+      insert(
+        ctx.db,
+        'INSERT INTO credits (stall_id, amount_kes, kind, ref, at) VALUES (?,?,?,?,?)',
+        r.stall_id,
+        r.amount_kes,
+        'add',
+        `adjustment:${adjId}`,
+        ctx.now(),
+      );
     } else {
       post(ctx, {
         kind: 'refund',
@@ -229,13 +288,23 @@ export function refundReceipt(ctx: Ctx, receiptId: number, note: string, excepti
         ],
       });
     }
-    audit(ctx, 'adjustment.refund', 'receipt', r.id, { amount: r.amount_kes, adjustment: adjId, exception: exceptionId });
+    audit(ctx, 'adjustment.refund', 'receipt', r.id, {
+      amount: r.amount_kes,
+      adjustment: adjId,
+      exception: exceptionId,
+    });
     return adjId;
   });
 }
 
 /** A payment went against the wrong stall. The money stays; the old receipt is marked moved and a new one is issued for the right stall. */
-export function moveReceipt(ctx: Ctx, receiptId: number, targetNo: string, note: string, exceptionId: number | null): number {
+export function moveReceipt(
+  ctx: Ctx,
+  receiptId: number,
+  targetNo: string,
+  note: string,
+  exceptionId: number | null,
+): number {
   return tx(ctx.db, () => {
     const r = get<{
       id: number;
@@ -247,21 +316,50 @@ export function moveReceipt(ctx: Ctx, receiptId: number, targetNo: string, note:
       kind: PeriodKind;
       start_date: string;
       end_date: string;
-    }>(ctx.db, 'SELECT id, market_id, stall_id, amount_kes, is_test, payment_id, kind, start_date, end_date FROM receipts WHERE id = ?', receiptId);
+    }>(
+      ctx.db,
+      'SELECT id, market_id, stall_id, amount_kes, is_test, payment_id, kind, start_date, end_date FROM receipts WHERE id = ?',
+      receiptId,
+    );
     if (!r) throw notFound('We could not find that receipt.');
     assertMarket(ctx, r.market_id);
     if (receiptStatus(ctx.db, r.id, r.is_test === 1) !== 'valid')
       throw conflict('That receipt is not a valid receipt, so it cannot be moved.', 'not_valid');
     const target = stallByNo(ctx.db, r.market_id, targetNo.trim());
-    if (!target) throw unprocessable(`There is no stall ${targetNo.trim().toUpperCase()} in this market.`, 'targetStall');
-    if (target.id === r.stall_id) throw unprocessable('That is the stall the receipt is already for.', 'targetStall');
-    const dates = all<{ date: string }>(ctx.db, 'SELECT date FROM coverage WHERE receipt_id = ? AND released_at IS NULL ORDER BY date', r.id).map(
-      (d) => d.date,
-    );
+    if (!target)
+      throw unprocessable(
+        `There is no stall ${targetNo.trim().toUpperCase()} in this market.`,
+        'targetStall',
+      );
+    if (target.id === r.stall_id)
+      throw unprocessable('That is the stall the receipt is already for.', 'targetStall');
+    const dates = all<{ date: string }>(
+      ctx.db,
+      'SELECT date FROM coverage WHERE receipt_id = ? AND released_at IS NULL ORDER BY date',
+      r.id,
+    ).map((d) => d.date);
     for (const d of dates) {
-      if (get(ctx.db, 'SELECT id FROM coverage WHERE stall_id = ? AND date = ? AND released_at IS NULL', target.id, d))
-        throw conflict(`Stall ${target.no} is already paid for ${d}, so the receipt cannot move there.`, 'already_paid');
-      if (get(ctx.db, 'SELECT id FROM exemptions WHERE stall_id = ? AND from_date <= ? AND to_date >= ?', target.id, d, d))
+      if (
+        get(
+          ctx.db,
+          'SELECT id FROM coverage WHERE stall_id = ? AND date = ? AND released_at IS NULL',
+          target.id,
+          d,
+        )
+      )
+        throw conflict(
+          `Stall ${target.no} is already paid for ${d}, so the receipt cannot move there.`,
+          'already_paid',
+        );
+      if (
+        get(
+          ctx.db,
+          'SELECT id FROM exemptions WHERE stall_id = ? AND from_date <= ? AND to_date >= ?',
+          target.id,
+          d,
+          d,
+        )
+      )
         throw conflict(`Stall ${target.no} is exempt on ${d}.`, 'stall_exempt');
     }
     const market = getMarket(ctx.db, r.market_id);
@@ -299,8 +397,19 @@ export function moveReceipt(ctx: Ctx, receiptId: number, targetNo: string, note:
       r.id,
     );
     for (const d of dates)
-      insert(ctx.db, 'INSERT INTO coverage (stall_id, date, receipt_id, payment_id) VALUES (?,?,?,?)', target.id, d, fresh.id, r.payment_id);
-    audit(ctx, 'adjustment.move', 'receipt', r.id, { to: target.no, newReceipt: `${fresh.series}-${String(fresh.no).padStart(6, '0')}`, adjustment: adjId });
+      insert(
+        ctx.db,
+        'INSERT INTO coverage (stall_id, date, receipt_id, payment_id) VALUES (?,?,?,?)',
+        target.id,
+        d,
+        fresh.id,
+        r.payment_id,
+      );
+    audit(ctx, 'adjustment.move', 'receipt', r.id, {
+      to: target.no,
+      newReceipt: `${fresh.series}-${String(fresh.no).padStart(6, '0')}`,
+      adjustment: adjId,
+    });
     return adjId;
   });
 }
@@ -329,12 +438,20 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
       channel: string | null;
       amount_kes: number;
       held: number;
-    }>(ctx.db, 'SELECT id, kind, status, market_id, stall_id, receipt_id, channel, amount_kes, held FROM exceptions WHERE id = ?', id);
+    }>(
+      ctx.db,
+      'SELECT id, kind, status, market_id, stall_id, receipt_id, channel, amount_kes, held FROM exceptions WHERE id = ?',
+      id,
+    );
     if (!e) throw notFound('We could not find that item.');
     assertMarket(ctx, e.market_id);
-    if (ctx.actor.role !== 'officer' && !(e.kind === 'stall_flag' && ctx.actor.role === 'supervisor'))
+    if (
+      ctx.actor.role !== 'officer' &&
+      !(e.kind === 'stall_flag' && ctx.actor.role === 'supervisor')
+    )
       throw forbidden('Only a revenue officer decides what happens to money.');
-    if (e.status !== 'open') throw conflict('That item has already been decided.', 'already_decided');
+    if (e.status !== 'open')
+      throw conflict('That item has already been decided.', 'already_decided');
     const option = RESOLUTIONS[e.kind].find((o) => o.id === input.resolution);
     if (!option) throw unprocessable('Choose one of the offered decisions.', 'resolution');
     const note = cleanNote(input.note);
@@ -371,7 +488,8 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
       }
       case 'overpayment:credit':
       case 'late_after_close:credit': {
-        if (!e.stall_id) throw unprocessable('This item has no stall to hold credit for.', 'resolution');
+        if (!e.stall_id)
+          throw unprocessable('This item has no stall to hold credit for.', 'resolution');
         const adj = insert(
           ctx.db,
           `INSERT INTO adjustments (kind, market_id, exception_id, amount_kes, note, created_by, created_at) VALUES (?,?,?,?,?,?,?)`,
@@ -383,7 +501,15 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
           ctx.actor.id,
           ctx.now(),
         );
-        insert(ctx.db, 'INSERT INTO credits (stall_id, amount_kes, kind, ref, at) VALUES (?,?,?,?,?)', e.stall_id, e.amount_kes, 'add', `adjustment:${adj}`, ctx.now());
+        insert(
+          ctx.db,
+          'INSERT INTO credits (stall_id, amount_kes, kind, ref, at) VALUES (?,?,?,?,?)',
+          e.stall_id,
+          e.amount_kes,
+          'add',
+          `adjustment:${adj}`,
+          ctx.now(),
+        );
         break;
       }
       case 'gateway_review:apply': {
@@ -402,8 +528,10 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
           'SELECT id, provider, gateway_payment_id, kind, biz_date, amount_kes, collector_id, receipt, phone_masked FROM payment_requests WHERE exception_id = ?',
           e.id,
         );
-        if (!req || !e.stall_id || !req.gateway_payment_id) throw conflict('That item has no payment to apply.', 'nothing_to_apply');
-        if (req.provider === 'sandbox') throw conflict('A sandbox test is never applied to a fee.', 'sandbox');
+        if (!req || !e.stall_id || !req.gateway_payment_id)
+          throw conflict('That item has no payment to apply.', 'nothing_to_apply');
+        if (req.provider === 'sandbox')
+          throw conflict('A sandbox test is never applied to a fee.', 'sandbox');
         const r = recordFee(ctx, {
           stallId: e.stall_id,
           kind: req.kind,
@@ -417,7 +545,12 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
           payerMasked: req.phone_masked,
           note: `Applied from review: ${note}`.slice(0, 200),
         });
-        run(ctx.db, 'UPDATE payment_requests SET payment_id = ? WHERE id = ? AND payment_id IS NULL', r.outcome === 'recorded' ? r.paymentId : null, req.id);
+        run(
+          ctx.db,
+          'UPDATE payment_requests SET payment_id = ? WHERE id = ? AND payment_id IS NULL',
+          r.outcome === 'recorded' ? r.paymentId : null,
+          req.id,
+        );
         break;
       }
       case 'gateway_review:dismiss':
@@ -436,7 +569,11 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
         break;
       case 'dispute:move_stall': {
         if (!e.receipt_id) throw conflict('That item has no receipt to move.', 'no_receipt');
-        if (!input.targetStall?.trim()) throw unprocessable('Enter the number of the stall that should have been charged.', 'targetStall');
+        if (!input.targetStall?.trim())
+          throw unprocessable(
+            'Enter the number of the stall that should have been charged.',
+            'targetStall',
+          );
         moveReceipt(ctx, e.receipt_id, input.targetStall, note, e.id);
         break;
       }
@@ -458,7 +595,11 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
       ctx.now(),
       e.id,
     );
-    audit(ctx, 'exception.resolve', 'exception', e.id, { kind: e.kind, resolution: input.resolution, amount: e.amount_kes });
+    audit(ctx, 'exception.resolve', 'exception', e.id, {
+      kind: e.kind,
+      resolution: input.resolution,
+      amount: e.amount_kes,
+    });
     const row = get<Row>(ctx.db, `${SELECT} WHERE e.id = ?`, e.id) as Row;
     return toView(row);
   });
@@ -467,20 +608,44 @@ export function resolveException(ctx: Ctx, id: number, input: ResolveInput): Exc
 /** A trader or staff member reports a problem with a receipt. It joins the queue; nothing changes until an officer decides. */
 export function raiseDispute(ctx: Ctx, receiptId: number, note: string): number {
   return tx(ctx.db, () => {
-    const r = get<{ id: number; market_id: number; stall_id: number; amount_kes: number; is_test: number }>(
+    const r = get<{
+      id: number;
+      market_id: number;
+      stall_id: number;
+      amount_kes: number;
+      is_test: number;
+    }>(
       ctx.db,
       'SELECT id, market_id, stall_id, amount_kes, is_test FROM receipts WHERE id = ?',
       receiptId,
     );
     if (!r) throw notFound('We could not find that receipt.');
     if (ctx.actor.role !== 'public') assertMarket(ctx, r.market_id);
-    if (r.is_test === 1) throw conflict('A sandbox test receipt is not a fee, so there is nothing to dispute.', 'test_receipt');
+    if (r.is_test === 1)
+      throw conflict(
+        'A sandbox test receipt is not a fee, so there is nothing to dispute.',
+        'test_receipt',
+      );
     const text = note.trim();
     if (text.length < 5) throw unprocessable('Say what is wrong in a few words.', 'note');
     if (text.length > 300) throw unprocessable('Keep it under 300 characters.', 'note');
-    if (get(ctx.db, `SELECT id FROM exceptions WHERE kind = 'dispute' AND receipt_id = ? AND status = 'open'`, r.id))
-      throw conflict('A problem has already been reported for this receipt and is waiting for a person.', 'already_reported');
-    const n = scalar<number>(ctx.db, `SELECT COUNT(*) FROM exceptions WHERE kind = 'dispute' AND receipt_id = ?`, [r.id], 0);
+    if (
+      get(
+        ctx.db,
+        `SELECT id FROM exceptions WHERE kind = 'dispute' AND receipt_id = ? AND status = 'open'`,
+        r.id,
+      )
+    )
+      throw conflict(
+        'A problem has already been reported for this receipt and is waiting for a person.',
+        'already_reported',
+      );
+    const n = scalar<number>(
+      ctx.db,
+      `SELECT COUNT(*) FROM exceptions WHERE kind = 'dispute' AND receipt_id = ?`,
+      [r.id],
+      0,
+    );
     const id = insert(
       ctx.db,
       `INSERT INTO exceptions (kind, market_id, stall_id, receipt_id, source_ref, amount_kes, details, raised_by, raised_at)
@@ -508,7 +673,13 @@ export function flagStall(ctx: Ctx, stallId: number, reason: string): number {
     const text = reason.trim();
     if (text.length < 3) throw unprocessable('Say why in a few words.', 'reason');
     const today = nairobiDate(ctx.now());
-    if (get(ctx.db, `SELECT id FROM exceptions WHERE kind = 'stall_flag' AND stall_id = ? AND status = 'open'`, stall.id))
+    if (
+      get(
+        ctx.db,
+        `SELECT id FROM exceptions WHERE kind = 'stall_flag' AND stall_id = ? AND status = 'open'`,
+        stall.id,
+      )
+    )
       throw conflict(`Stall ${stall.no} has already been flagged.`, 'already_flagged');
     const id = insert(
       ctx.db,

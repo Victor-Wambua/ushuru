@@ -16,12 +16,36 @@ function decide(e: ExceptionView): void {
       name: 'Decide',
       submitLabel: X.decide,
       fields: [
-        { name: 'resolution', label: 'What do you decide?', kind: 'select', required: true, value: e.options[0]?.id, options: e.options.map((o) => ({ value: o.id, label: o.label })) },
-        ...(e.kind === 'dispute' ? [{ name: 'targetStall', label: X.target, hint: 'Only for “Move to the right stall”, like A12.', maxlength: 6 }] : []),
+        {
+          name: 'resolution',
+          label: 'What do you decide?',
+          kind: 'select',
+          required: true,
+          value: e.options[0]?.id,
+          options: e.options.map((o) => ({ value: o.id, label: o.label })),
+        },
+        ...(e.kind === 'dispute'
+          ? [
+              {
+                name: 'targetStall',
+                label: X.target,
+                hint: 'Only for “Move to the right stall”, like A12.',
+                maxlength: 6,
+              },
+            ]
+          : []),
         { name: 'note', label: X.note, kind: 'textarea' as const, required: true, maxlength: 300 },
       ],
       onSubmit: async (v, key) => {
-        await api.post(`/api/exceptions/${e.id}/resolve`, { resolution: v.resolution, note: v.note, ...(v.targetStall ? { targetStall: v.targetStall } : {}) }, key);
+        await api.post(
+          `/api/exceptions/${e.id}/resolve`,
+          {
+            resolution: v.resolution,
+            note: v.note,
+            ...(v.targetStall ? { targetStall: v.targetStall } : {}),
+          },
+          key,
+        );
         close();
         toast(X.done);
         refresh();
@@ -38,26 +62,66 @@ function decide(e: ExceptionView): void {
 
 export async function exceptionsPage(q: URLSearchParams): Promise<RenderResult> {
   const closed = q.get('status') === 'closed';
-  const list = await api.get<ExceptionView[]>(`/api/exceptions?status=${closed ? 'closed' : 'open'}`);
+  const list = await api.get<ExceptionView[]>(
+    `/api/exceptions?status=${closed ? 'closed' : 'open'}`,
+  );
   const role = current()?.user.role;
   const card = (e: ExceptionView) => {
     const mine = role === 'officer' || (role === 'supervisor' && e.kind === 'stall_flag');
     return h(
       'article',
       { class: 'item', 'data-kind': e.kind },
-      h('div', { class: 'item-head' }, h('h2', null, e.label), status(e.status === 'open' ? 'warn' : e.status === 'resolved' ? 'ok' : 'info', e.status === 'open' ? X.open : e.status === 'resolved' ? X.resolved : X.dismissed)),
+      h(
+        'div',
+        { class: 'item-head' },
+        h('h2', null, e.label),
+        status(
+          e.status === 'open' ? 'warn' : e.status === 'resolved' ? 'ok' : 'info',
+          e.status === 'open' ? X.open : e.status === 'resolved' ? X.resolved : X.dismissed,
+        ),
+      ),
       h(
         'p',
         { class: 'muted' },
-        [e.marketCode, e.stallNo ? `stall ${e.stallNo}` : null, e.amountKes ? formatKes(e.amountKes) : null, e.periodLabel, e.bizDate ? formatDate(e.bizDate) : null, e.channel, e.phoneMasked, e.mpesaReceipt, e.receiptNo ? `receipt ${e.receiptNo}` : null, formatDateTime(e.raisedAt)].filter(Boolean).join(' · '),
+        [
+          e.marketCode,
+          e.stallNo ? `stall ${e.stallNo}` : null,
+          e.amountKes ? formatKes(e.amountKes) : null,
+          e.periodLabel,
+          e.bizDate ? formatDate(e.bizDate) : null,
+          e.channel,
+          e.phoneMasked,
+          e.mpesaReceipt,
+          e.receiptNo ? `receipt ${e.receiptNo}` : null,
+          formatDateTime(e.raisedAt),
+        ]
+          .filter(Boolean)
+          .join(' · '),
       ),
       h('p', null, e.details),
-      e.advice ? h('div', { class: 'advice' }, h('p', null, e.advice.why), h('ul', null, ...e.advice.steps.map((s) => h('li', null, s)))) : null,
+      e.advice
+        ? h(
+            'div',
+            { class: 'advice' },
+            h('p', null, e.advice.why),
+            h('ul', null, ...e.advice.steps.map((s) => h('li', null, s))),
+          )
+        : null,
       e.heldKes ? h('p', null, h('strong', null, `${X.held}: ${formatKes(e.heldKes)}`)) : null,
-      e.status !== 'open' ? h('p', { class: 'muted' }, `${e.resolution}: ${e.resolutionNote}${e.resolvedAt ? ` (${formatDateTime(e.resolvedAt)})` : ''}`) : null,
+      e.status !== 'open'
+        ? h(
+            'p',
+            { class: 'muted' },
+            `${e.resolution}: ${e.resolutionNote}${e.resolvedAt ? ` (${formatDateTime(e.resolvedAt)})` : ''}`,
+          )
+        : null,
       e.status === 'open'
         ? mine
-          ? h('button', { type: 'button', class: 'btn btn--primary btn--small', onclick: () => decide(e) }, X.decide)
+          ? h(
+              'button',
+              { type: 'button', class: 'btn btn--primary btn--small', onclick: () => decide(e) },
+              X.decide,
+            )
           : h('p', { class: 'hint' }, e.kind === 'stall_flag' ? X.flagOnly : X.onlyOfficer)
         : null,
     );
@@ -69,8 +133,20 @@ export async function exceptionsPage(q: URLSearchParams): Promise<RenderResult> 
     h(
       'div',
       { class: 'seg no-print', role: 'group', 'aria-label': 'Show' },
-      h('a', { class: 'btn', 'aria-current': closed ? undefined : 'page', href: '#/exceptions' }, X.open),
-      h('a', { class: 'btn', 'aria-current': closed ? 'page' : undefined, href: '#/exceptions?status=closed' }, X.closed),
+      h(
+        'a',
+        { class: 'btn', 'aria-current': closed ? undefined : 'page', href: '#/exceptions' },
+        X.open,
+      ),
+      h(
+        'a',
+        {
+          class: 'btn',
+          'aria-current': closed ? 'page' : undefined,
+          href: '#/exceptions?status=closed',
+        },
+        X.closed,
+      ),
     ),
     list.length ? h('div', { class: 'stack' }, ...list.map(card)) : empty(X.empty),
   );

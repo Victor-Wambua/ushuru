@@ -36,11 +36,7 @@ export const formatCode = (series: string, no: number, mac: string): string =>
 
 /** Reads what a person typed or scanned. Returns null for anything that cannot be a code. */
 export function parseCode(input: string): ParsedCode | null {
-  const cleaned = input
-    .trim()
-    .toUpperCase()
-    .replace(/[\s_]/g, '')
-    .replace(/–|—/g, '-');
+  const cleaned = input.trim().toUpperCase().replace(/[\s_]/g, '').replace(/–|—/g, '-');
   const m = /^((?:T-)?[A-Z]{3})-?(\d{1,9})-?([0-9A-Z]{8})$/.exec(cleaned);
   if (!m) return null;
   const mac = (m[3] as string).replace(/O/g, '0').replace(/[IL]/g, '1');

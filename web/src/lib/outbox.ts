@@ -23,7 +23,11 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export type SendResult = { kind: 'recorded' } | { kind: 'held' } | { kind: 'refused'; message: string } | { kind: 'offline' };
+export type SendResult =
+  | { kind: 'recorded' }
+  | { kind: 'held' }
+  | { kind: 'refused'; message: string }
+  | { kind: 'offline' };
 
 export interface FlushResult {
   recorded: number;
@@ -44,7 +48,9 @@ export class Outbox {
   list(): OutboxEntry[] {
     try {
       const parsed: unknown = JSON.parse(this.storage.getItem(this.name) ?? '[]');
-      return Array.isArray(parsed) ? (parsed as OutboxEntry[]).filter((e) => typeof e?.key === 'string') : [];
+      return Array.isArray(parsed)
+        ? (parsed as OutboxEntry[]).filter((e) => typeof e?.key === 'string')
+        : [];
     } catch {
       return [];
     }
@@ -64,7 +70,14 @@ export class Outbox {
   /** Add an entry unless one with the same key is already there (a double tap). */
   add(entry: Omit<OutboxEntry, 'state'>): boolean {
     const all = this.list();
-    if (all.some((e) => e.key === entry.key || (e.state === 'queued' && e.stallId === entry.stallId && e.kind === entry.kind))) return false;
+    if (
+      all.some(
+        (e) =>
+          e.key === entry.key ||
+          (e.state === 'queued' && e.stallId === entry.stallId && e.kind === entry.kind),
+      )
+    )
+      return false;
     this.save([...all, { ...entry, state: 'queued' }]);
     return true;
   }
@@ -95,7 +108,11 @@ export class Outbox {
         break;
       }
       if (r.kind === 'refused') {
-        this.save(this.list().map((e) => (e.key === entry.key ? { ...e, state: 'failed' as const, message: r.message } : e)));
+        this.save(
+          this.list().map((e) =>
+            e.key === entry.key ? { ...e, state: 'failed' as const, message: r.message } : e,
+          ),
+        );
         result.failed += 1;
       } else {
         this.dismiss(entry.key);

@@ -1,4 +1,9 @@
-import { PERIOD_LABEL, STALL_TYPE_LABEL, type PeriodKind, type StallType } from '../../shared/fees.ts';
+import {
+  PERIOD_LABEL,
+  STALL_TYPE_LABEL,
+  type PeriodKind,
+  type StallType,
+} from '../../shared/fees.ts';
 import { formatCode, macFromBytes, parseCode } from '../../shared/receiptCode.ts';
 import { all, get, insert, scalar } from '../db/core.ts';
 import type { Db } from '../db/core.ts';
@@ -21,7 +26,17 @@ export interface ReceiptFields {
 
 /** The signature on a receipt: forty bits of an HMAC over everything that makes the receipt what it is. */
 export function receiptMac(keys: Keys, r: ReceiptFields): string {
-  const message = [r.series, r.no, r.paymentId, r.stallId, r.amountKes, r.kind, r.startDate, r.endDate, r.isTest ? 1 : 0].join('|');
+  const message = [
+    r.series,
+    r.no,
+    r.paymentId,
+    r.stallId,
+    r.amountKes,
+    r.kind,
+    r.startDate,
+    r.endDate,
+    r.isTest ? 1 : 0,
+  ].join('|');
   return macFromBytes(hmacSha256Text(keys.receiptMac, message).slice(0, 5));
 }
 
@@ -48,7 +63,12 @@ export interface Issued {
 /** Issue the next receipt in the series. Gapless: the number is the highest so far plus one, and a trigger refuses anything else. */
 export function issueReceipt(ctx: Ctx, i: IssueInput): Issued {
   const series = i.isTest ? `T-${i.marketCode}` : i.marketCode;
-  const no = scalar<number>(ctx.db, 'SELECT COALESCE(MAX(no),0) + 1 FROM receipts WHERE series = ?', [series], 1);
+  const no = scalar<number>(
+    ctx.db,
+    'SELECT COALESCE(MAX(no),0) + 1 FROM receipts WHERE series = ?',
+    [series],
+    1,
+  );
   const mac = receiptMac(ctx.keys, {
     series,
     no,
@@ -142,7 +162,12 @@ const SELECT_RECEIPT = `SELECT id, series, no, payment_id, market_id, stall_id, 
 export function verifyCode(db: Db, keys: Keys, input: string): VerifyResult {
   const parsed = parseCode(input);
   if (!parsed) return { valid: false };
-  const row = get<ReceiptRow>(db, `${SELECT_RECEIPT} WHERE series = ? AND no = ?`, parsed.series, parsed.no);
+  const row = get<ReceiptRow>(
+    db,
+    `${SELECT_RECEIPT} WHERE series = ? AND no = ?`,
+    parsed.series,
+    parsed.no,
+  );
   if (!row) return { valid: false };
   const expected = receiptMac(keys, {
     series: row.series,
@@ -160,7 +185,14 @@ export function verifyCode(db: Db, keys: Keys, input: string): VerifyResult {
 }
 
 function viewOf(db: Db, row: ReceiptRow): VerifyView {
-  const info = get<{ market: string; code: string; section: string; no: string; type: StallType; channel: string }>(
+  const info = get<{
+    market: string;
+    code: string;
+    section: string;
+    no: string;
+    type: StallType;
+    channel: string;
+  }>(
     db,
     `SELECT m.name AS market, m.code, sec.name AS section, s.no, s.stall_type AS type, p.channel
        FROM receipts r JOIN markets m ON m.id = r.market_id JOIN stalls s ON s.id = r.stall_id
@@ -197,7 +229,14 @@ function viewOf(db: Db, row: ReceiptRow): VerifyView {
     coversFrom: row.start_date,
     coversTo: row.end_date,
     amountKes: row.amount_kes,
-    channel: row.is_test === 1 ? 'test' : info?.channel === 'cash' ? 'cash' : info?.channel === 'credit' ? 'credit' : 'mpesa',
+    channel:
+      row.is_test === 1
+        ? 'test'
+        : info?.channel === 'cash'
+          ? 'cash'
+          : info?.channel === 'credit'
+            ? 'credit'
+            : 'mpesa',
     issuedAt: row.issued_at,
     movedToReceiptNo: movedTo ? fmt(movedTo) : null,
     correctsReceiptNo: corrects ? fmt(corrects) : null,
@@ -211,4 +250,8 @@ export function receiptById(db: Db, id: number): VerifyView | null {
 }
 
 export const receiptsOfPayment = (db: Db, paymentId: number): number[] =>
-  all<{ id: number }>(db, 'SELECT id FROM receipts WHERE payment_id = ? ORDER BY id', paymentId).map((r) => r.id);
+  all<{ id: number }>(
+    db,
+    'SELECT id FROM receipts WHERE payment_id = ? ORDER BY id',
+    paymentId,
+  ).map((r) => r.id);

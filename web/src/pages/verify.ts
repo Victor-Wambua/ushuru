@@ -13,7 +13,18 @@ function codeForm(initial = ''): HTMLElement {
   const form = buildForm({
     name: 'Check a receipt',
     submitLabel: V.check,
-    fields: [{ name: 'code', label: V.code, required: true, value: initial, hint: V.codeHint, maxlength: 40, autocomplete: 'off', enterkeyhint: 'go' }],
+    fields: [
+      {
+        name: 'code',
+        label: V.code,
+        required: true,
+        value: initial,
+        hint: V.codeHint,
+        maxlength: 40,
+        autocomplete: 'off',
+        enterkeyhint: 'go',
+      },
+    ],
     onSubmit: async (v) => {
       go(`/verify/${encodeURIComponent(v.code as string)}`);
     },
@@ -28,7 +39,11 @@ export function verifyEntryPage(): HTMLElement {
   return h(
     'div',
     { class: 'stack narrow' },
-    h('div', { class: 'page-head' }, h('div', null, h('h1', { id: 'page-title', tabindex: '-1' }, V.title), h('p', null, V.lead))),
+    h(
+      'div',
+      { class: 'page-head' },
+      h('div', null, h('h1', { id: 'page-title', tabindex: '-1' }, V.title), h('p', null, V.lead)),
+    ),
     codeForm(),
     h('p', { class: 'hint' }, V.scanNote),
   );
@@ -39,7 +54,16 @@ function reportForm(code: string): HTMLElement {
   const form = buildForm({
     name: 'Report a problem',
     submitLabel: V.reportSend,
-    fields: [{ name: 'note', label: V.reportLabel, kind: 'textarea', required: true, maxlength: 300, hint: V.reportHint }],
+    fields: [
+      {
+        name: 'note',
+        label: V.reportLabel,
+        kind: 'textarea',
+        required: true,
+        maxlength: 300,
+        hint: V.reportHint,
+      },
+    ],
     onSubmit: async (v, key) => {
       await api.post('/api/public/disputes', { code, note: v.note }, key);
       form.el.hidden = true;
@@ -56,18 +80,35 @@ export async function verifyResultPage(code: string): Promise<HTMLElement> {
     result = await api.get<VerifyResult>(`/api/public/verify?code=${encodeURIComponent(code)}`);
   } catch (e) {
     if (e instanceof ApiError && e.status === 429)
-      return h('div', { class: 'stack narrow' }, h('h1', { id: 'page-title', tabindex: '-1' }, V.title), notice('warn', null, V.rateLimited), codeForm(code));
+      return h(
+        'div',
+        { class: 'stack narrow' },
+        h('h1', { id: 'page-title', tabindex: '-1' }, V.title),
+        notice('warn', null, V.rateLimited),
+        codeForm(code),
+      );
     throw e;
   }
   if (!result.valid)
-    return h('div', { class: 'stack narrow' }, h('h1', { id: 'page-title', tabindex: '-1' }, V.notFound), notice('bad', null, V.notFoundBody), codeForm(code));
+    return h(
+      'div',
+      { class: 'stack narrow' },
+      h('h1', { id: 'page-title', tabindex: '-1' }, V.notFound),
+      notice('bad', null, V.notFoundBody),
+      codeForm(code),
+    );
   return h(
     'div',
     { class: 'stack' },
     h('h1', { id: 'page-title', tabindex: '-1' }, V.title),
     statusNotice(result),
     receiptSheet(result),
-    h('div', { class: 'cluster no-print' }, button(S.common.print, { onclick: () => window.print() }), h('a', { class: 'btn', href: '#/verify' }, V.check)),
+    h(
+      'div',
+      { class: 'cluster no-print' },
+      button(S.common.print, { onclick: () => window.print() }),
+      h('a', { class: 'btn', href: '#/verify' }, V.check),
+    ),
     result.status === 'valid' ? reportForm(result.code) : null,
   );
 }

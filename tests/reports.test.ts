@@ -11,8 +11,17 @@ import { HttpError } from '../server/lib/errors.ts';
 import { makeWorld, ref, type World } from './helpers.ts';
 
 const take = (w: World, stall: string, over: Partial<RecordInput> = {}) =>
-  recordFee(w.collector, { stallId: w.stalls[stall] as number, kind: 'day', channel: 'cash', sourceRef: ref(), mode: 'live', collectorId: w.users.c1, ...over });
-const day = (w: World, date = '2026-03-02', view: 'day' | 'week' | 'month' = 'day') => dashboard(w.supervisor, { marketId: w.marketId, view, date });
+  recordFee(w.collector, {
+    stallId: w.stalls[stall] as number,
+    kind: 'day',
+    channel: 'cash',
+    sourceRef: ref(),
+    mode: 'live',
+    collectorId: w.users.c1,
+    ...over,
+  });
+const day = (w: World, date = '2026-03-02', view: 'day' | 'week' | 'month' = 'day') =>
+  dashboard(w.supervisor, { marketId: w.marketId, view, date });
 
 // A: A1 50, A2 50, A3 100, A4 100, A5 150.  B: B1 100, B2 150, B3 150, B4 200, B5 200.  Total KES 1,250.
 
@@ -37,21 +46,52 @@ test('collected is the journal: by channel, by collector and by section, and the
   assert.equal(d.totals.collectedKes, 400);
   assert.deepEqual(d.totals.byChannel, { prompt: 150, cash: 250, credit: 0 });
   assert.equal(d.totals.ratePercent, 32);
-  assert.deepEqual(d.byCollector.map((c) => [c.name, c.totalKes, c.count]), [['collector1', 300, 3], ['collector2', 100, 1]]);
-  assert.deepEqual(d.sections.map((s) => [s.code, s.expectedKes, s.collectedKes, s.unpaidStallDays]), [['A', 450, 150, 3], ['B', 800, 250, 3]]);
+  assert.deepEqual(
+    d.byCollector.map((c) => [c.name, c.totalKes, c.count]),
+    [
+      ['collector1', 300, 3],
+      ['collector2', 100, 1],
+    ],
+  );
+  assert.deepEqual(
+    d.sections.map((s) => [s.code, s.expectedKes, s.collectedKes, s.unpaidStallDays]),
+    [
+      ['A', 450, 150, 3],
+      ['B', 800, 250, 3],
+    ],
+  );
   assert.equal(d.unpaid.length, 6);
   assert.ok(d.unpaid.every((u) => u.feeKes > 0 && !('phone' in u)));
-  assert.equal(d.totals.collectedKes, scalar<number>(w.db, "SELECT SUM(amount_kes) FROM journal_lines WHERE account = '4100' AND side = 'C'", [], 0), 'collected equals the sum of journal entries');
+  assert.equal(
+    d.totals.collectedKes,
+    scalar<number>(
+      w.db,
+      "SELECT SUM(amount_kes) FROM journal_lines WHERE account = '4100' AND side = 'C'",
+      [],
+      0,
+    ),
+    'collected equals the sum of journal entries',
+  );
 });
 
 test('exemptions, waivers and inactive stalls reduce what is expected, and are counted, not hidden', async () => {
   const w = await makeWorld();
-  addExemption(w.officer, { stallId: w.stalls['A2'] as number, fromDate: '2026-03-02', toDate: '2026-03-02', reason: 'Cleared by the officer' });
+  addExemption(w.officer, {
+    stallId: w.stalls['A2'] as number,
+    fromDate: '2026-03-02',
+    toDate: '2026-03-02',
+    reason: 'Cleared by the officer',
+  });
   setStallStatus(w.supervisor, w.stalls['B5'] as number, 'inactive', 'Trader has left');
   const d = day(w);
   assert.equal(d.totals.expectedKes, 1250 - 50 - 200);
   assert.deepEqual([d.counts.exempt, d.counts.inactive, d.counts.chargeable], [1, 1, 8]);
-  addWaiver(w.officer, { marketId: w.marketId, sectionId: null, date: '2026-03-02', reason: 'Rain' });
+  addWaiver(w.officer, {
+    marketId: w.marketId,
+    sectionId: null,
+    date: '2026-03-02',
+    reason: 'Rain',
+  });
   const waived = day(w);
   assert.equal(waived.totals.expectedKes, 0);
   assert.equal(waived.counts.waived, 8);
@@ -60,7 +100,12 @@ test('exemptions, waivers and inactive stalls reduce what is expected, and are c
 test('a stall that paid before a waiver still counts as expected and collected', async () => {
   const w = await makeWorld();
   take(w, 'A3');
-  addWaiver(w.officer, { marketId: w.marketId, sectionId: null, date: '2026-03-02', reason: 'Rain' });
+  addWaiver(w.officer, {
+    marketId: w.marketId,
+    sectionId: null,
+    date: '2026-03-02',
+    reason: 'Rain',
+  });
   const d = day(w);
   assert.equal(d.totals.expectedKes, 100);
   assert.equal(d.totals.collectedKes, 100);
@@ -72,12 +117,20 @@ test('a pass counts once, on the day it is bought, and the covered days then exp
   assert.equal(day(w).totals.expectedKes, 1250 - 100 + 500, 'A3 contributes the pass price today');
   assert.equal(day(w).totals.collectedKes, 500);
   const tuesday = day(w, '2026-03-03');
-  assert.equal(tuesday.totals.expectedKes, 1250 - 100, 'covered by the pass, so nothing more is expected from A3');
+  assert.equal(
+    tuesday.totals.expectedKes,
+    1250 - 100,
+    'covered by the pass, so nothing more is expected from A3',
+  );
   assert.equal(tuesday.counts.paid, 1);
   const week = day(w, '2026-03-04', 'week');
   assert.equal(week.from, '2026-03-02');
   assert.equal(week.to, '2026-03-08');
-  assert.equal(week.totals.expectedKes, 1150 + 500 + 1150 * 5, 'six trading days, the pass counted once');
+  assert.equal(
+    week.totals.expectedKes,
+    1150 + 500 + 1150 * 5,
+    'six trading days, the pass counted once',
+  );
   assert.equal(week.days.length, 7);
   assert.equal(week.days.filter((x) => x.marketDay).length, 6);
 });
@@ -119,19 +172,39 @@ test('cash awaiting banking, variances and open exceptions appear on the dashboa
 
 test('a supervisor sees only their market; an unassigned market is refused', async () => {
   const w = await makeWorld();
-  assert.throws(() => dashboard(w.supervisor, { marketId: w.market2Id, view: 'day', date: '2026-03-02' }), (e: unknown) => e instanceof HttpError && e.code === 'forbidden');
-  assert.throws(() => dashboard(w.supervisor, { marketId: w.marketId, view: 'year' as 'day', date: '2026-03-02' }), (e: unknown) => e instanceof HttpError);
-  assert.deepEqual(dashboard(w.officer, { marketId: w.marketId, view: 'day', date: '2026-03-02' }).markets.map((m) => m.code), ['SKU', 'DRB']);
+  assert.throws(
+    () => dashboard(w.supervisor, { marketId: w.market2Id, view: 'day', date: '2026-03-02' }),
+    (e: unknown) => e instanceof HttpError && e.code === 'forbidden',
+  );
+  assert.throws(
+    () =>
+      dashboard(w.supervisor, { marketId: w.marketId, view: 'year' as 'day', date: '2026-03-02' }),
+    (e: unknown) => e instanceof HttpError,
+  );
+  assert.deepEqual(
+    dashboard(w.officer, { marketId: w.marketId, view: 'day', date: '2026-03-02' }).markets.map(
+      (m) => m.code,
+    ),
+    ['SKU', 'DRB'],
+  );
 });
 
 test('the round shows each stall as paid, unpaid, exempt, waived, inactive or pending, in register order', async () => {
   const w = await makeWorld();
   take(w, 'A1');
-  addExemption(w.officer, { stallId: w.stalls['A2'] as number, fromDate: '2026-03-02', toDate: '2026-03-03', reason: 'Cleared' });
+  addExemption(w.officer, {
+    stallId: w.stalls['A2'] as number,
+    fromDate: '2026-03-02',
+    toDate: '2026-03-03',
+    reason: 'Cleared',
+  });
   setStallStatus(w.supervisor, w.stalls['A4'] as number, 'inactive', 'Left');
   const r = roundView(w.collector, w.marketId);
   assert.deepEqual(r.stalls.map((s) => s.no).slice(0, 6), ['A1', 'A2', 'A3', 'A4', 'A5', 'B1']);
-  assert.deepEqual(r.stalls.slice(0, 5).map((s) => s.state), ['paid', 'exempt', 'unpaid', 'inactive', 'unpaid']);
+  assert.deepEqual(
+    r.stalls.slice(0, 5).map((s) => s.state),
+    ['paid', 'exempt', 'unpaid', 'inactive', 'unpaid'],
+  );
   assert.equal(r.stalls[0]?.paid?.receiptNo, 'SKU-000001');
   assert.equal(r.marketDay, true);
   assert.equal(r.stalls[0]?.phoneMasked, '2547****101');
@@ -140,15 +213,18 @@ test('the round shows each stall as paid, unpaid, exempt, waived, inactive or pe
 
 test('property: expected never goes below collected for a normal day of daily fees, and the rate stays within 0 to 100', async () => {
   await fc.assert(
-    fc.asyncProperty(fc.subarray(['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5']), async (paid) => {
-      const w = await makeWorld();
-      for (const s of paid) take(w, s);
-      const d = day(w);
-      assert.ok(d.totals.ratePercent >= 0 && d.totals.ratePercent <= 100);
-      assert.ok(d.totals.collectedKes <= d.totals.expectedKes);
-      assert.equal(d.counts.paid + d.counts.unpaid, 10);
-      assert.equal(d.counts.paid, paid.length);
-    }),
+    fc.asyncProperty(
+      fc.subarray(['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5']),
+      async (paid) => {
+        const w = await makeWorld();
+        for (const s of paid) take(w, s);
+        const d = day(w);
+        assert.ok(d.totals.ratePercent >= 0 && d.totals.ratePercent <= 100);
+        assert.ok(d.totals.collectedKes <= d.totals.expectedKes);
+        assert.equal(d.counts.paid + d.counts.unpaid, 10);
+        assert.equal(d.counts.paid, paid.length);
+      },
+    ),
     { numRuns: 25 },
   );
 });

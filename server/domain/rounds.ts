@@ -1,4 +1,10 @@
-import { isMarketDay, PERIOD_LABEL, STALL_TYPE_LABEL, type PeriodKind, type StallType } from '../../shared/fees.ts';
+import {
+  isMarketDay,
+  PERIOD_LABEL,
+  STALL_TYPE_LABEL,
+  type PeriodKind,
+  type StallType,
+} from '../../shared/fees.ts';
 import { nairobiDate } from '../../shared/time.ts';
 import { all, get, insert, run, scalar, tx } from '../db/core.ts';
 import type { Db } from '../db/core.ts';
@@ -22,7 +28,13 @@ export interface RoundStall {
   hasPhone: boolean;
   feeKes: number;
   /** Set when the stall is paid: what covers it. */
-  paid: { receiptNo: string; kindLabel: string; channel: string; amountKes: number; paidOn: string } | null;
+  paid: {
+    receiptNo: string;
+    kindLabel: string;
+    channel: string;
+    amountKes: number;
+    paidOn: string;
+  } | null;
   /** A prompt waiting for an answer, if any. */
   requestId: string | null;
 }
@@ -51,7 +63,10 @@ export interface RoundView {
 }
 
 /** A collector's round for the day is created the first time it is needed. One per collector, market and day. */
-export function ensureRound(ctx: Ctx, marketId: number): { id: number; status: 'open' | 'acknowledged'; acknowledgedAt: number | null } {
+export function ensureRound(
+  ctx: Ctx,
+  marketId: number,
+): { id: number; status: 'open' | 'acknowledged'; acknowledgedAt: number | null } {
   const date = nairobiDate(ctx.now());
   const find = () =>
     get<{ id: number; status: 'open' | 'acknowledged'; acknowledged_at: number | null }>(
@@ -64,14 +79,27 @@ export function ensureRound(ctx: Ctx, marketId: number): { id: number; status: '
   const row =
     find() ??
     (() => {
-      insert(ctx.db, `INSERT INTO rounds (market_id, collector_id, date, opened_at) VALUES (?,?,?,?)`, marketId, ctx.actor.id, date, ctx.now());
+      insert(
+        ctx.db,
+        `INSERT INTO rounds (market_id, collector_id, date, opened_at) VALUES (?,?,?,?)`,
+        marketId,
+        ctx.actor.id,
+        date,
+        ctx.now(),
+      );
       return find();
     })();
   if (!row) throw new Error('A round could not be opened');
   return { id: row.id, status: row.status, acknowledgedAt: row.acknowledged_at };
 }
 
-export function summaryFor(db: Db, marketId: number, collectorId: number | null, date: string, unpaid: { count: number; feeKes: number }): RoundSummary {
+export function summaryFor(
+  db: Db,
+  marketId: number,
+  collectorId: number | null,
+  date: string,
+  unpaid: { count: number; feeKes: number },
+): RoundSummary {
   const part = (channel: string) => {
     const r = get<{ n: number; a: number }>(
       db,
@@ -121,9 +149,11 @@ export function roundView(ctx: Ctx, marketId: number): RoundView {
   const round = ctx.actor.role === 'collector' ? ensureRound(ctx, marketId) : null;
   const facts = loadFacts(ctx.db, market, date, date);
   const requests = new Map(
-    all<{ stall_id: number; id: string }>(ctx.db, `SELECT stall_id, id FROM payment_requests WHERE market_id = ? AND status IN ('creating','pending')`, marketId).map(
-      (r) => [r.stall_id, r.id],
-    ),
+    all<{ stall_id: number; id: string }>(
+      ctx.db,
+      `SELECT stall_id, id FROM payment_requests WHERE market_id = ? AND status IN ('creating','pending')`,
+      marketId,
+    ).map((r) => [r.stall_id, r.id]),
   );
   const stalls: RoundStall[] = facts.stalls.map((s) => {
     const cov = facts.coverage.get(`${s.id}|${date}`);
@@ -140,7 +170,13 @@ export function roundView(ctx: Ctx, marketId: number): RoundView {
       hasPhone: s.hasPhone,
       feeKes: dailyFee(facts, s, date),
       paid: cov
-        ? { receiptNo: cov.receiptNo, kindLabel: PERIOD_LABEL[cov.kind as PeriodKind], channel: cov.channel, amountKes: cov.amountKes, paidOn: cov.paidOn }
+        ? {
+            receiptNo: cov.receiptNo,
+            kindLabel: PERIOD_LABEL[cov.kind as PeriodKind],
+            channel: cov.channel,
+            amountKes: cov.amountKes,
+            paidOn: cov.paidOn,
+          }
         : null,
       requestId: requests.get(s.id) ?? null,
     };
@@ -152,12 +188,23 @@ export function roundView(ctx: Ctx, marketId: number): RoundView {
     marketDay: isMarketDay(facts.cal, date),
     status: round?.status ?? 'open',
     acknowledgedAt: round?.acknowledgedAt ?? null,
-    dayClosed: !!get(ctx.db, `SELECT id FROM periods WHERE market_id = ? AND kind = 'day' AND key = ?`, marketId, date),
+    dayClosed: !!get(
+      ctx.db,
+      `SELECT id FROM periods WHERE market_id = ? AND kind = 'day' AND key = ?`,
+      marketId,
+      date,
+    ),
     stalls,
-    summary: summaryFor(ctx.db, marketId, ctx.actor.role === 'collector' ? ctx.actor.id : null, date, {
-      count: unpaid.length,
-      feeKes: unpaid.reduce((a, s) => a + s.feeKes, 0),
-    }),
+    summary: summaryFor(
+      ctx.db,
+      marketId,
+      ctx.actor.role === 'collector' ? ctx.actor.id : null,
+      date,
+      {
+        count: unpaid.length,
+        feeKes: unpaid.reduce((a, s) => a + s.feeKes, 0),
+      },
+    ),
   };
 }
 
@@ -167,24 +214,39 @@ export function roundView(ctx: Ctx, marketId: number): RoundView {
  */
 export function acknowledgeRound(ctx: Ctx, marketId: number): RoundView {
   assertMarket(ctx, marketId);
-  if (ctx.actor.role !== 'collector') throw forbidden('Only the collector signs off their own round.');
+  if (ctx.actor.role !== 'collector')
+    throw forbidden('Only the collector signs off their own round.');
   tx(ctx.db, () => {
     const round = ensureRound(ctx, marketId);
-    if (round.status === 'acknowledged') throw conflict('You have already signed off today.', 'already_signed_off');
+    if (round.status === 'acknowledged')
+      throw conflict('You have already signed off today.', 'already_signed_off');
     const view = roundView(ctx, marketId);
     if (view.summary.waitingPrompts > 0)
       throw conflict(
         `${view.summary.waitingPrompts} prompt${view.summary.waitingPrompts === 1 ? ' is' : 's are'} still waiting for an answer. Wait for them, or cancel them, before you sign off.`,
         'prompts_waiting',
       );
-    run(ctx.db, `UPDATE rounds SET status = 'acknowledged', acknowledged_at = ?, summary = ? WHERE id = ?`, ctx.now(), JSON.stringify(view.summary), round.id);
-    audit(ctx, 'round.acknowledge', 'round', round.id, { cash: view.summary.cash.amountKes, prompt: view.summary.prompt.amountKes });
+    run(
+      ctx.db,
+      `UPDATE rounds SET status = 'acknowledged', acknowledged_at = ?, summary = ? WHERE id = ?`,
+      ctx.now(),
+      JSON.stringify(view.summary),
+      round.id,
+    );
+    audit(ctx, 'round.acknowledge', 'round', round.id, {
+      cash: view.summary.cash.amountKes,
+      prompt: view.summary.prompt.amountKes,
+    });
   });
   return roundView(ctx, marketId);
 }
 
 /** Collectors who worked a day and have not signed it off: a round still open, or cash taken with no round signed. */
-export const roundsOpenOn = (db: Db, marketId: number, date: string): { id: number; name: string }[] =>
+export const roundsOpenOn = (
+  db: Db,
+  marketId: number,
+  date: string,
+): { id: number; name: string }[] =>
   all<{ id: number; name: string }>(
     db,
     `SELECT u.id, u.name FROM users u

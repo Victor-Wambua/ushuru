@@ -27,10 +27,15 @@ let filter: Filter = 'unpaid';
 /** One request that sends a queued cash entry exactly as it was made: same idempotency key, same time. */
 const send = async (e: OutboxEntry): Promise<SendResult> => {
   try {
-    const r = await api.post<{ outcome: 'recorded' | 'held' }>('/api/charges/cash', { stallId: e.stallId, kind: e.kind, collectedAt: e.collectedAt }, e.key);
+    const r = await api.post<{ outcome: 'recorded' | 'held' }>(
+      '/api/charges/cash',
+      { stallId: e.stallId, kind: e.kind, collectedAt: e.collectedAt },
+      e.key,
+    );
     return { kind: r.outcome };
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 0 || err.status === 429)) return { kind: 'offline' };
+    if (err instanceof ApiError && (err.status === 0 || err.status === 429))
+      return { kind: 'offline' };
     return { kind: 'refused', message: err instanceof Error ? err.message : 'Not accepted.' };
   }
 };
@@ -41,7 +46,9 @@ export async function roundPage(): Promise<RenderResult> {
   if (!me || !market) throw new Error('No market is assigned to you yet.');
   const [view, options] = await Promise.all([
     api.get<RoundView>(`/api/round?market=${market.id}`),
-    api.get<{ providers: ('simulator' | 'gateway' | 'sandbox')[]; allowScenarios: boolean }>('/api/pay/options'),
+    api.get<{ providers: ('simulator' | 'gateway' | 'sandbox')[]; allowScenarios: boolean }>(
+      '/api/pay/options',
+    ),
   ]);
   const outbox = new Outbox(localStorage, `ushuru-outbox:${me.user.id}`);
   let holding = readHold(me.user.id);
@@ -85,14 +92,40 @@ export async function roundPage(): Promise<RenderResult> {
       h('div', { class: 'check' }, toggle, h('label', { for: 'hold' }, S.outbox.hold)),
       h('p', { class: 'hint' }, offlineNow ? S.outbox.offlineNow : S.outbox.holdHint),
       queued.length
-        ? h('div', { class: 'cluster' }, h('strong', { role: 'status' }, S.outbox.heldCount(queued.length)), button(S.outbox.submit, { small: true, kind: 'primary', onclick: () => void flush(true) }))
+        ? h(
+            'div',
+            { class: 'cluster' },
+            h('strong', { role: 'status' }, S.outbox.heldCount(queued.length)),
+            button(S.outbox.submit, {
+              small: true,
+              kind: 'primary',
+              onclick: () => void flush(true),
+            }),
+          )
         : null,
       failed.length
         ? notice(
             'bad',
             S.outbox.failedTitle,
             h('p', null, S.outbox.failedHelp),
-            h('ul', null, ...failed.map((f) => h('li', null, `${f.stallNo}: ${f.message ?? ''} `, button(S.outbox.dismiss, { small: true, onclick: () => { outbox.dismiss(f.key); drawBar(); } })))),
+            h(
+              'ul',
+              null,
+              ...failed.map((f) =>
+                h(
+                  'li',
+                  null,
+                  `${f.stallNo}: ${f.message ?? ''} `,
+                  button(S.outbox.dismiss, {
+                    small: true,
+                    onclick: () => {
+                      outbox.dismiss(f.key);
+                      drawBar();
+                    },
+                  }),
+                ),
+              ),
+            ),
           )
         : null,
     );
@@ -129,15 +162,27 @@ export async function roundPage(): Promise<RenderResult> {
             }).catch((e) => toast(e instanceof Error ? e.message : S.errors.loadFailed)),
         },
         h('span', { class: 'stall-no mono', 'aria-hidden': 'true' }, s.no),
-        h('span', { class: 'stall-main', 'aria-hidden': 'true' }, h('span', { class: 'stall-name' }, s.trader ?? '—'), h('span', { class: 'stall-type' }, s.typeLabel)),
-        h('span', { class: 'stall-side', 'aria-hidden': 'true' }, h('span', { class: 'stall-state' }, label), h('span', { class: 'stall-fee nowrap' }, fee)),
+        h(
+          'span',
+          { class: 'stall-main', 'aria-hidden': 'true' },
+          h('span', { class: 'stall-name' }, s.trader ?? '—'),
+          h('span', { class: 'stall-type' }, s.typeLabel),
+        ),
+        h(
+          'span',
+          { class: 'stall-side', 'aria-hidden': 'true' },
+          h('span', { class: 'stall-state' }, label),
+          h('span', { class: 'stall-fee nowrap' }, fee),
+        ),
       ),
     );
   };
 
-  const isUnpaid = (s: RoundStall): boolean => (s.state === 'unpaid' || s.state === 'pending') && !queuedByStall.has(s.id);
+  const isUnpaid = (s: RoundStall): boolean =>
+    (s.state === 'unpaid' || s.state === 'pending') && !queuedByStall.has(s.id);
   const isPaid = (s: RoundStall): boolean => s.state === 'paid' || queuedByStall.has(s.id);
-  const matches = (s: RoundStall): boolean => (filter === 'all' ? true : filter === 'paid' ? isPaid(s) : isUnpaid(s));
+  const matches = (s: RoundStall): boolean =>
+    filter === 'all' ? true : filter === 'paid' ? isPaid(s) : isUnpaid(s);
 
   const drawList = (): void => {
     const unpaid = view.stalls.filter(isUnpaid).length;
@@ -145,35 +190,82 @@ export async function roundPage(): Promise<RenderResult> {
     const filters = h(
       'div',
       { class: 'filters no-print', role: 'group', 'aria-label': R.filter },
-      ...([
-        ['unpaid', `${R.unpaid} (${unpaid})`],
-        ['paid', `${R.paid} (${paid})`],
-        ['all', `${R.all} (${view.stalls.length})`],
-      ] as [Filter, string][]).map(([f, label]) => h('button', { type: 'button', class: 'btn', 'aria-pressed': String(filter === f), onclick: () => { filter = f; drawList(); } }, label)),
+      ...(
+        [
+          ['unpaid', `${R.unpaid} (${unpaid})`],
+          ['paid', `${R.paid} (${paid})`],
+          ['all', `${R.all} (${view.stalls.length})`],
+        ] as [Filter, string][]
+      ).map(([f, label]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn',
+            'aria-pressed': String(filter === f),
+            onclick: () => {
+              filter = f;
+              drawList();
+            },
+          },
+          label,
+        ),
+      ),
     );
     const groups = new Map<string, RoundStall[]>();
-    for (const s of view.stalls.filter(matches)) groups.set(s.sectionCode, [...(groups.get(s.sectionCode) ?? []), s]);
+    for (const s of view.stalls.filter(matches))
+      groups.set(s.sectionCode, [...(groups.get(s.sectionCode) ?? []), s]);
     // A section with nothing left to collect is folded away, so a long list shows the work that is left.
     const sections = [...groups.entries()].map(([code, stalls]) => {
       const left = stalls.filter(isUnpaid).length;
       return h(
         'details',
         { class: 'section', open: filter !== 'all' || left > 0 },
-        h('summary', null, h('span', null, `Section ${code}: ${stalls[0]?.sectionName ?? ''}`), h('span', { class: 'muted nowrap' }, left > 0 ? `${left} unpaid of ${stalls.length}` : `${plural(stalls.length, 'stall')}, all paid`)),
+        h(
+          'summary',
+          null,
+          h('span', null, `Section ${code}: ${stalls[0]?.sectionName ?? ''}`),
+          h(
+            'span',
+            { class: 'muted nowrap' },
+            left > 0
+              ? `${left} unpaid of ${stalls.length}`
+              : `${plural(stalls.length, 'stall')}, all paid`,
+          ),
+        ),
         h('ul', { class: 'stalls' }, ...stalls.map(stallRow)),
       );
     });
-    replace(list, filters, sections.length === 0 ? empty(R.empty) : h('div', { class: 'stack' }, ...sections));
+    replace(
+      list,
+      filters,
+      sections.length === 0 ? empty(R.empty) : h('div', { class: 'stack' }, ...sections),
+    );
   };
 
   const sum = view.summary;
   const strip = h(
     'dl',
     { class: 'strip' },
-    h('div', null, h('dt', null, R.cash), h('dd', { class: 'nowrap' }, formatKes(sum.cash.amountKes))),
-    h('div', null, h('dt', null, R.prompts), h('dd', { class: 'nowrap' }, formatKes(sum.prompt.amountKes + sum.credit.amountKes))),
+    h(
+      'div',
+      null,
+      h('dt', null, R.cash),
+      h('dd', { class: 'nowrap' }, formatKes(sum.cash.amountKes)),
+    ),
+    h(
+      'div',
+      null,
+      h('dt', null, R.prompts),
+      h('dd', { class: 'nowrap' }, formatKes(sum.prompt.amountKes + sum.credit.amountKes)),
+    ),
     h('div', null, h('dt', null, R.unpaidStalls), h('dd', null, String(sum.unpaid.count))),
-    h('div', null, h('dt', null, R.toBank), h('dd', { class: 'nowrap' }, formatKes(sum.cashToBankKes))),
+    h(
+      'div',
+      null,
+      h('dt', null, R.toBank),
+      h('dd', { class: 'nowrap' }, formatKes(sum.cashToBankKes)),
+    ),
   );
 
   const node = h(
@@ -182,7 +274,14 @@ export async function roundPage(): Promise<RenderResult> {
     pageHead(R.title, `${R.lead(view.market.name)} ${formatDateLong(view.date)}.`),
     !view.marketDay ? notice('info', null, R.marketClosed) : null,
     view.dayClosed ? notice('warn', null, R.dayClosed) : null,
-    view.status === 'acknowledged' ? notice('info', null, R.signedOff, view.acknowledgedAt ? ` ${S.eod.signed(formatDateTime(view.acknowledgedAt))}` : '') : null,
+    view.status === 'acknowledged'
+      ? notice(
+          'info',
+          null,
+          R.signedOff,
+          view.acknowledgedAt ? ` ${S.eod.signed(formatDateTime(view.acknowledgedAt))}` : '',
+        )
+      : null,
     bar,
     strip,
     list,

@@ -1,4 +1,11 @@
-import { coverageWindow, PERIOD_KINDS, PERIOD_LABEL, priceOf, scheduleOn, type PeriodKind } from '../../shared/fees.ts';
+import {
+  coverageWindow,
+  PERIOD_KINDS,
+  PERIOD_LABEL,
+  priceOf,
+  scheduleOn,
+  type PeriodKind,
+} from '../../shared/fees.ts';
 import { formatKes } from '../../shared/money.ts';
 import { formatDate, nairobiDate } from '../../shared/time.ts';
 import { all, get, insert, scalar, tx } from '../db/core.ts';
@@ -8,7 +15,15 @@ import { audit } from './audit.ts';
 import type { Ctx } from './context.ts';
 import { post } from './journal.ts';
 import { issueReceipt } from './receipts.ts';
-import { calendarFor, getMarket, getStall, isDayClosed, scheduleRows, type MarketRow, type StallRow } from './register.ts';
+import {
+  calendarFor,
+  getMarket,
+  getStall,
+  isDayClosed,
+  scheduleRows,
+  type MarketRow,
+  type StallRow,
+} from './register.ts';
 
 export type Channel = 'prompt' | 'cash' | 'credit';
 
@@ -73,7 +88,10 @@ export function planCharge(
   const block = ((): Block | null => {
     if (!row) return { code: 'no_fee', message: 'No fee has been set for this kind of stall yet.' };
     if (isDayClosed(db, market.id, bizDate))
-      return { code: 'day_closed', message: `${formatDate(bizDate)} has been closed for this market.` };
+      return {
+        code: 'day_closed',
+        message: `${formatDate(bizDate)} has been closed for this market.`,
+      };
     if (window.length === 0 || (kind === 'day' && window[0] !== bizDate))
       return { code: 'not_market_day', message: 'The market is not trading on that day.' };
     if (kind !== 'day' && window.length < 2)
@@ -113,7 +131,12 @@ export function planCharge(
 }
 
 export const creditBalance = (db: Db, stallId: number): number =>
-  scalar<number>(db, 'SELECT COALESCE(SUM(amount_kes),0) FROM credits WHERE stall_id = ?', [stallId], 0);
+  scalar<number>(
+    db,
+    'SELECT COALESCE(SUM(amount_kes),0) FROM credits WHERE stall_id = ?',
+    [stallId],
+    0,
+  );
 
 export interface QuoteOption {
   kind: PeriodKind;
@@ -127,7 +150,12 @@ export interface QuoteOption {
 }
 
 /** The three ways to pay for a stall today, with what each costs, what it covers and whether it is available. */
-export function quoteOptions(db: Db, market: MarketRow, stall: StallRow, bizDate: string): QuoteOption[] {
+export function quoteOptions(
+  db: Db,
+  market: MarketRow,
+  stall: StallRow,
+  bizDate: string,
+): QuoteOption[] {
   return PERIOD_KINDS.map((kind) => {
     const { plan, block } = planCharge(db, market, stall, kind, bizDate);
     return {
@@ -175,7 +203,13 @@ export type RecordResult =
       amountKes: number;
       isTest: boolean;
     }
-  | { outcome: 'held'; idempotent: boolean; exceptionId: number; reason: Block['code']; message: string };
+  | {
+      outcome: 'held';
+      idempotent: boolean;
+      exceptionId: number;
+      reason: Block['code'];
+      message: string;
+    };
 
 const receiptNo = (series: string, no: number) => `${series}-${String(no).padStart(6, '0')}`;
 
@@ -188,12 +222,24 @@ const receiptNo = (series: string, no: number) => `${series}-${String(no).padSta
 export function recordFee(ctx: Ctx, input: RecordInput): RecordResult {
   return tx(ctx.db, () => {
     const prior =
-      get<{ id: number }>(ctx.db, 'SELECT id FROM payments WHERE source_ref = ?', input.sourceRef) ??
+      get<{ id: number }>(
+        ctx.db,
+        'SELECT id FROM payments WHERE source_ref = ?',
+        input.sourceRef,
+      ) ??
       (input.mpesaReceipt && !input.isTest
-        ? get<{ id: number }>(ctx.db, 'SELECT id FROM payments WHERE mpesa_receipt = ? AND is_test = 0', input.mpesaReceipt)
+        ? get<{ id: number }>(
+            ctx.db,
+            'SELECT id FROM payments WHERE mpesa_receipt = ? AND is_test = 0',
+            input.mpesaReceipt,
+          )
         : undefined);
     if (prior) return existing(ctx.db, prior.id);
-    const priorEx = get<{ id: number; details: string }>(ctx.db, 'SELECT id, details FROM exceptions WHERE source_ref = ?', input.sourceRef);
+    const priorEx = get<{ id: number; details: string }>(
+      ctx.db,
+      'SELECT id, details FROM exceptions WHERE source_ref = ?',
+      input.sourceRef,
+    );
     if (priorEx)
       return {
         outcome: 'held',
@@ -209,11 +255,18 @@ export function recordFee(ctx: Ctx, input: RecordInput): RecordResult {
     const bizDate = input.bizDate ?? nairobiDate(receivedAt);
     const isTest = input.isTest === true;
     const { plan, block } = planCharge(ctx.db, market, stall, input.kind, bizDate);
-    const amountKes = input.channel === 'prompt' ? (input.amountKes ?? plan.amountKes) : plan.amountKes;
+    const amountKes =
+      input.channel === 'prompt' ? (input.amountKes ?? plan.amountKes) : plan.amountKes;
 
     let refusal: Block | null = isTest ? null : block;
     if (!refusal && !isTest && input.channel === 'cash' && input.mode === 'live') {
-      if (get(ctx.db, `SELECT id FROM payment_requests WHERE stall_id = ? AND status IN ('creating','pending')`, stall.id))
+      if (
+        get(
+          ctx.db,
+          `SELECT id FROM payment_requests WHERE stall_id = ? AND status IN ('creating','pending')`,
+          stall.id,
+        )
+      )
         refusal = {
           code: 'request_in_flight',
           message: `A prompt for stall ${stall.no} is still waiting for an answer. Wait for it, or cancel it, before taking cash.`,
@@ -237,9 +290,13 @@ export function recordFee(ctx: Ctx, input: RecordInput): RecordResult {
     if (!refusal && input.channel === 'credit') {
       const bal = creditBalance(ctx.db, stall.id);
       if (bal < amountKes)
-        refusal = { code: 'no_credit', message: `Stall ${stall.no} has ${formatKes(bal)} of credit, which is less than ${formatKes(amountKes)}.` };
+        refusal = {
+          code: 'no_credit',
+          message: `Stall ${stall.no} has ${formatKes(bal)} of credit, which is less than ${formatKes(amountKes)}.`,
+        };
     }
-    if (!refusal && amountKes < 1) refusal = { code: 'no_fee', message: 'No fee has been set for this kind of stall yet.' };
+    if (!refusal && amountKes < 1)
+      refusal = { code: 'no_fee', message: 'No fee has been set for this kind of stall yet.' };
 
     if (refusal) {
       if (input.mode === 'live' || input.channel === 'credit') {
@@ -285,9 +342,24 @@ export function recordFee(ctx: Ctx, input: RecordInput): RecordResult {
     });
     if (!isTest) {
       for (const d of plan.window)
-        insert(ctx.db, 'INSERT INTO coverage (stall_id, date, receipt_id, payment_id) VALUES (?,?,?,?)', stall.id, d, receipt.id, paymentId);
+        insert(
+          ctx.db,
+          'INSERT INTO coverage (stall_id, date, receipt_id, payment_id) VALUES (?,?,?,?)',
+          stall.id,
+          d,
+          receipt.id,
+          paymentId,
+        );
       if (input.channel === 'credit')
-        insert(ctx.db, `INSERT INTO credits (stall_id, amount_kes, kind, ref, at) VALUES (?,?,?,?,?)`, stall.id, -amountKes, 'use', `payment:${paymentId}`, ctx.now());
+        insert(
+          ctx.db,
+          `INSERT INTO credits (stall_id, amount_kes, kind, ref, at) VALUES (?,?,?,?,?)`,
+          stall.id,
+          -amountKes,
+          'use',
+          `payment:${paymentId}`,
+          ctx.now(),
+        );
       post(ctx, {
         kind: `fee_${input.channel}`,
         refType: 'payment',
@@ -298,7 +370,12 @@ export function recordFee(ctx: Ctx, input: RecordInput): RecordResult {
         channel: input.channel,
         memo: `Stall ${stall.no}, ${PERIOD_LABEL[input.kind]}`,
         lines: [
-          { account: input.channel === 'cash' ? '1100' : input.channel === 'prompt' ? '1110' : '2100', side: 'D', amount: amountKes },
+          {
+            account:
+              input.channel === 'cash' ? '1100' : input.channel === 'prompt' ? '1110' : '2100',
+            side: 'D',
+            amount: amountKes,
+          },
           { account: '4100', side: 'C', amount: amountKes },
         ],
       });
@@ -325,7 +402,14 @@ export function recordFee(ctx: Ctx, input: RecordInput): RecordResult {
 }
 
 function existing(db: Db, paymentId: number): RecordResult {
-  const r = get<{ id: number; series: string; no: number; amount_kes: number; is_test: number; mac: string }>(
+  const r = get<{
+    id: number;
+    series: string;
+    no: number;
+    amount_kes: number;
+    is_test: number;
+    mac: string;
+  }>(
     db,
     `SELECT id, series, no, amount_kes, is_test, mac FROM receipts WHERE payment_id = ? AND reissue_of IS NULL`,
     paymentId,
@@ -353,7 +437,10 @@ function hold(
   amountKes: number,
   why: Block,
 ): RecordResult {
-  const kind = why.code === 'day_closed' || why.code === 'round_signed_off' ? 'late_after_close' : 'overpayment';
+  const kind =
+    why.code === 'day_closed' || why.code === 'round_signed_off'
+      ? 'late_after_close'
+      : 'overpayment';
   const id = insert(
     ctx.db,
     `INSERT INTO exceptions (kind, market_id, stall_id, source_ref, channel, mpesa_receipt, amount_kes, held, collector_id, period_kind, biz_date, phone_masked, details, raised_at)
@@ -387,6 +474,17 @@ function hold(
       { account: '2100', side: 'C', amount: amountKes },
     ],
   });
-  audit(ctx, 'fee.held', 'exception', id, { stall: stall.no, reason: why.code, amount: amountKes, channel: input.channel });
-  return { outcome: 'held', idempotent: false, exceptionId: id, reason: why.code, message: why.message };
+  audit(ctx, 'fee.held', 'exception', id, {
+    stall: stall.no,
+    reason: why.code,
+    amount: amountKes,
+    channel: input.channel,
+  });
+  return {
+    outcome: 'held',
+    idempotent: false,
+    exceptionId: id,
+    reason: why.code,
+    message: why.message,
+  };
 }

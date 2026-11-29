@@ -4,7 +4,8 @@ import { S } from '../strings.ts';
 const NS = 'http://www.w3.org/2000/svg';
 
 /** The link a receipt's QR code opens: this page's own address with the check route and the code. */
-export const verifyUrl = (code: string): string => `${location.origin}${location.pathname}#/verify/${encodeURIComponent(code)}`;
+export const verifyUrl = (code: string): string =>
+  `${location.origin}${location.pathname}#/verify/${encodeURIComponent(code)}`;
 
 /**
  * The QR code for a receipt, drawn in the page from the code itself: no image is fetched and no service sees the

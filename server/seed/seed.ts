@@ -12,7 +12,14 @@ import { deriveKeys } from '../domain/keys.ts';
 import { createPayRequest, refreshPayRequest } from '../domain/payRequests.ts';
 import { calendarFor, getMarket, stallsOf } from '../domain/register.ts';
 import { acknowledgeRound, ensureRound } from '../domain/rounds.ts';
-import { addExemption, addMarket, addSchedule, addSection, addStall, addWaiver } from '../domain/setup.ts';
+import {
+  addExemption,
+  addMarket,
+  addSchedule,
+  addSection,
+  addStall,
+  addWaiver,
+} from '../domain/setup.ts';
 import { createSimulator } from '../gateway/simulator.ts';
 import { DEMO_ACCOUNTS, DEMO_PIN } from '../../shared/demo.ts';
 
@@ -34,14 +41,75 @@ export interface SeedOptions {
   yieldToMain?: () => Promise<void>;
 }
 
-
 const FIRST_NAMES = [
-  'Amina', 'Baraka', 'Chao', 'Dalila', 'Eliud', 'Faraja', 'Gathoni', 'Halima', 'Idi', 'Jelimo', 'Kamau', 'Lulu',
-  'Mwajuma', 'Njeri', 'Omari', 'Pendo', 'Qadir', 'Rehema', 'Salim', 'Tatu', 'Uhuru', 'Vera', 'Wekesa', 'Yusuf',
-  'Zuri', 'Achieng', 'Bahati', 'Cheptoo', 'Dennis', 'Esther', 'Farida', 'Gideon', 'Hawa', 'Ismail', 'Joyce', 'Kiptoo',
-  'Lilian', 'Mohamed', 'Naliaka', 'Ouma', 'Prisca', 'Rashid', 'Sofia', 'Tabitha', 'Umi', 'Victor', 'Wairimu', 'Xavier',
-  'Yvonne', 'Zablon', 'Asha', 'Boaz', 'Caro', 'Daudi', 'Elsa', 'Fidel', 'Grace', 'Hassan', 'Irene', 'Jabali',
-  'Kendi', 'Lemayian', 'Mercy', 'Nuru', 'Otieno', 'Priscah', 'Rose', 'Said',
+  'Amina',
+  'Baraka',
+  'Chao',
+  'Dalila',
+  'Eliud',
+  'Faraja',
+  'Gathoni',
+  'Halima',
+  'Idi',
+  'Jelimo',
+  'Kamau',
+  'Lulu',
+  'Mwajuma',
+  'Njeri',
+  'Omari',
+  'Pendo',
+  'Qadir',
+  'Rehema',
+  'Salim',
+  'Tatu',
+  'Uhuru',
+  'Vera',
+  'Wekesa',
+  'Yusuf',
+  'Zuri',
+  'Achieng',
+  'Bahati',
+  'Cheptoo',
+  'Dennis',
+  'Esther',
+  'Farida',
+  'Gideon',
+  'Hawa',
+  'Ismail',
+  'Joyce',
+  'Kiptoo',
+  'Lilian',
+  'Mohamed',
+  'Naliaka',
+  'Ouma',
+  'Prisca',
+  'Rashid',
+  'Sofia',
+  'Tabitha',
+  'Umi',
+  'Victor',
+  'Wairimu',
+  'Xavier',
+  'Yvonne',
+  'Zablon',
+  'Asha',
+  'Boaz',
+  'Caro',
+  'Daudi',
+  'Elsa',
+  'Fidel',
+  'Grace',
+  'Hassan',
+  'Irene',
+  'Jabali',
+  'Kendi',
+  'Lemayian',
+  'Mercy',
+  'Nuru',
+  'Otieno',
+  'Priscah',
+  'Rose',
+  'Said',
 ];
 
 const RATES: Record<StallType, [number, number, number]> = {
@@ -104,12 +172,23 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
   let t = startOfNairobiDay(addDays(today, -HISTORY_DAYS)) + 7 * 3_600_000;
   const clock = () => t;
   const at = (date: string, hour: number, minute = 0) => {
-    t = Math.min(startOfNairobiDay(date) + (hour * 60 + minute) * 60_000, date === today ? opts.now : Number.MAX_SAFE_INTEGER);
+    t = Math.min(
+      startOfNairobiDay(date) + (hour * 60 + minute) * 60_000,
+      date === today ? opts.now : Number.MAX_SAFE_INTEGER,
+    );
   };
   const rand = rng(20_260_328);
 
   const user = (username: string, name: string, role: string) =>
-    insert(db, 'INSERT INTO users (username, name, role, pin_hash, created_at) VALUES (?,?,?,?,?)', username, name, role, opts.pinHash, t);
+    insert(
+      db,
+      'INSERT INTO users (username, name, role, pin_hash, created_at) VALUES (?,?,?,?,?)',
+      username,
+      name,
+      role,
+      opts.pinHash,
+      t,
+    );
   const ids = {
     baraka: user('baraka', 'Baraka', 'officer'),
     imani: user('imani', 'Imani', 'auditor'),
@@ -125,25 +204,53 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
   const marketIds: Record<string, number> = {};
   let nameIx = 0;
   let phoneIx = 100;
-  for (const m of MARKETS) marketIds[m.code] = addMarket(officer, { code: m.code, name: m.name, tradingDays: tradingMask(m.days) });
+  for (const m of MARKETS)
+    marketIds[m.code] = addMarket(officer, {
+      code: m.code,
+      name: m.name,
+      tradingDays: tradingMask(m.days),
+    });
   const allMarkets = Object.values(marketIds);
   officer.actor.marketIds = allMarkets;
-  insert(db, 'INSERT INTO counties (id, name, note) VALUES (1, ?, ?)', 'Mfano County (invented)', 'An invented county for this demo. Not a real county, and not any county’s fees.');
+  insert(
+    db,
+    'INSERT INTO counties (id, name, note) VALUES (1, ?, ?)',
+    'Mfano County (invented)',
+    'An invented county for this demo. Not a real county, and not any county’s fees.',
+  );
   for (const [uid, code] of [
     [ids.neema, 'SKU'],
     [ids.juma, 'SKU'],
     [ids.kwame, 'KVL'],
     [ids.sara, 'DRM'],
   ] as const)
-    insert(db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', uid, marketIds[code] as number);
-  for (const code of Object.keys(marketIds)) insert(db, 'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)', ids.zawadi, marketIds[code] as number);
+    insert(
+      db,
+      'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)',
+      uid,
+      marketIds[code] as number,
+    );
+  for (const code of Object.keys(marketIds))
+    insert(
+      db,
+      'INSERT INTO user_markets (user_id, market_id) VALUES (?,?)',
+      ids.zawadi,
+      marketIds[code] as number,
+    );
 
   for (const m of MARKETS) {
     const marketId = marketIds[m.code] as number;
     for (const section of m.sections) addSection(officer, marketId, section.code, section.name);
     for (const type of Object.keys(RATES) as StallType[]) {
       const [d, w, mo] = RATES[type];
-      addSchedule(officer, { marketId, stallType: type, effectiveFrom: '2025-01-01', dailyKes: d, weeklyKes: w, monthlyKes: mo });
+      addSchedule(officer, {
+        marketId,
+        stallType: type,
+        effectiveFrom: '2025-01-01',
+        dailyKes: d,
+        weeklyKes: w,
+        monthlyKes: mo,
+      });
     }
     for (const section of m.sections)
       for (let i = 1; i <= section.stalls; i += 1) {
@@ -153,17 +260,33 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
           marketId,
           no: `${section.code}${i}`,
           stallType: type,
-          trader: { firstName: FIRST_NAMES[nameIx % FIRST_NAMES.length] as string, phone: `0700000${String(phoneIx).padStart(3, '0')}` },
+          trader: {
+            firstName: FIRST_NAMES[nameIx % FIRST_NAMES.length] as string,
+            phone: `0700000${String(phoneIx).padStart(3, '0')}`,
+          },
         });
         nameIx += 1;
       }
     await opts.yieldToMain?.();
   }
   // A fee change that starts in three days, so the set-up page shows an effective-dated schedule.
-  addSchedule(officer, { marketId: marketIds['SKU'] as number, stallType: 'mat', effectiveFrom: addDays(today, 3), dailyKes: 40, weeklyKes: 200, monthlyKes: 700 });
+  addSchedule(officer, {
+    marketId: marketIds['SKU'] as number,
+    stallType: 'mat',
+    effectiveFrom: addDays(today, 3),
+    dailyKes: 40,
+    weeklyKes: 200,
+    monthlyKes: 700,
+  });
 
   const collectorOf = (code: string, section: string) =>
-    code === 'SKU' ? (section === 'C' ? ids.juma : ids.neema) : code === 'KVL' ? ids.kwame : ids.sara;
+    code === 'SKU'
+      ? section === 'C'
+        ? ids.juma
+        : ids.neema
+      : code === 'KVL'
+        ? ids.kwame
+        : ids.sara;
   const names = new Map<number, string>([
     [ids.neema, 'Neema'],
     [ids.juma, 'Juma'],
@@ -176,10 +299,19 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
     role: 'collector',
     marketIds: [marketIds[code] as number],
   });
-  const supervisor = ctxFor({ id: ids.zawadi, name: 'Zawadi', role: 'supervisor', marketIds: allMarkets });
+  const supervisor = ctxFor({
+    id: ids.zawadi,
+    name: 'Zawadi',
+    role: 'supervisor',
+    marketIds: allMarkets,
+  });
   let receiptSeq = 100_000;
 
-  const payDay = (code: string, date: string, o: { rate: number; weeklyChance: number; only?: (no: string) => boolean }) => {
+  const payDay = (
+    code: string,
+    date: string,
+    o: { rate: number; weeklyChance: number; only?: (no: string) => boolean },
+  ) => {
     const marketId = marketIds[code] as number;
     const market = getMarket(db, marketId);
     if (!isMarketDay(calendarFor(db, market), date)) return;
@@ -203,7 +335,13 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
         sourceRef: prompt ? `gw:seed:${receiptSeq}` : `cash:seed:${receiptSeq}`,
         mode: 'taken',
         collectorId: uid,
-        ...(prompt ? { amountKes: plan.amountKes, mpesaReceipt: `SD${String(receiptSeq).padStart(8, '0')}`, payerMasked: '2547****000' } : {}),
+        ...(prompt
+          ? {
+              amountKes: plan.amountKes,
+              mpesaReceipt: `SD${String(receiptSeq).padStart(8, '0')}`,
+              payerMasked: '2547****000',
+            }
+          : {}),
       });
     }
   };
@@ -226,8 +364,13 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
   const bank = (code: string, date: string) => {
     const marketId = marketIds[code] as number;
     at(addDays(date, 1), 8, 40);
-    for (const row of cashRows(db, marketId).filter((r) => r.forDate === date && r.outstandingKes > 0)) {
-      const short = row.collectorId === ids.juma && Number(date.slice(8)) % 3 === 0 ? Math.min(50, row.outstandingKes) : 0;
+    for (const row of cashRows(db, marketId).filter(
+      (r) => r.forDate === date && r.outstandingKes > 0,
+    )) {
+      const short =
+        row.collectorId === ids.juma && Number(date.slice(8)) % 3 === 0
+          ? Math.min(50, row.outstandingKes)
+          : 0;
       recordBanking(supervisor, {
         marketId,
         collectorId: row.collectorId,
@@ -245,12 +388,25 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
     for (const m of MARKETS) {
       const marketId = marketIds[m.code] as number;
       const dayRate = m.code === 'SKU' ? 0.8 : m.code === 'KVL' ? 0.72 : 0.64;
-      payDay(m.code, date, { rate: dayRate, weeklyChance: new Date(`${date}T00:00:00Z`).getUTCDay() === 1 ? 0.2 : 0.02 });
+      payDay(m.code, date, {
+        rate: dayRate,
+        weeklyChance: new Date(`${date}T00:00:00Z`).getUTCDay() === 1 ? 0.2 : 0.02,
+      });
       // The market is closed by rain at noon in one section of Kivuli: unpaid stalls owe nothing, early payers are queued for refund.
       if (m.code === 'KVL' && date === rainDay) {
         at(date, 12, 0);
-        const sectionB = get<{ id: number }>(db, "SELECT id FROM sections WHERE market_id = ? AND code = 'B'", marketId)?.id ?? null;
-        addWaiver(officer, { marketId, sectionId: sectionB, date, reason: 'Section B closed by heavy rain at noon' });
+        const sectionB =
+          get<{ id: number }>(
+            db,
+            "SELECT id FROM sections WHERE market_id = ? AND code = 'B'",
+            marketId,
+          )?.id ?? null;
+        addWaiver(officer, {
+          marketId,
+          sectionId: sectionB,
+          date,
+          reason: 'Section B closed by heavy rain at noon',
+        });
       }
     }
     // Yesterday in Soko Kuu has a stall that was paid twice (cash taken for a stall already paid by prompt) and a late
@@ -261,13 +417,44 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
       if (stall) {
         at(date, 10, 5);
         const ctx = ctxFor(collectorActor(ids.neema, 'SKU'));
-        if (!get(db, `SELECT id FROM coverage WHERE stall_id = ? AND date = ? AND released_at IS NULL`, stall.id, date))
-          recordFee(ctx, { stallId: stall.id, kind: 'day', channel: 'prompt', sourceRef: 'gw:seed:a3-first', mode: 'taken', amountKes: 60, mpesaReceipt: 'SD90000001', collectorId: ids.neema });
-        recordFee(ctx, { stallId: stall.id, kind: 'day', channel: 'cash', sourceRef: 'cash:seed:a3-second', mode: 'taken', collectorId: ids.neema });
+        if (
+          !get(
+            db,
+            `SELECT id FROM coverage WHERE stall_id = ? AND date = ? AND released_at IS NULL`,
+            stall.id,
+            date,
+          )
+        )
+          recordFee(ctx, {
+            stallId: stall.id,
+            kind: 'day',
+            channel: 'prompt',
+            sourceRef: 'gw:seed:a3-first',
+            mode: 'taken',
+            amountKes: 60,
+            mpesaReceipt: 'SD90000001',
+            collectorId: ids.neema,
+          });
+        recordFee(ctx, {
+          stallId: stall.id,
+          kind: 'day',
+          channel: 'cash',
+          sourceRef: 'cash:seed:a3-second',
+          mode: 'taken',
+          collectorId: ids.neema,
+        });
       }
       const gw = createSimulator({ now: clock });
       const ctx = ctxFor(collectorActor(ids.neema, 'SKU'));
-      const target = stallsOf(db, skuId).find((s) => !get(db, 'SELECT id FROM coverage WHERE stall_id = ? AND date = ? AND released_at IS NULL', s.id, date));
+      const target = stallsOf(db, skuId).find(
+        (s) =>
+          !get(
+            db,
+            'SELECT id FROM coverage WHERE stall_id = ? AND date = ? AND released_at IS NULL',
+            s.id,
+            date,
+          ),
+      );
       if (target) {
         at(date, 14, 0);
         const v = await createPayRequest(ctx, { simulator: gw }, true, {
@@ -291,7 +478,8 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
         bank(m.code, date);
         at(date, 18, 30);
         const marketId = marketIds[m.code] as number;
-        if (isMarketDay(calendarFor(db, getMarket(db, marketId)), date)) closeDay(supervisor, { marketId, date });
+        if (isMarketDay(calendarFor(db, getMarket(db, marketId)), date))
+          closeDay(supervisor, { marketId, date });
       }
     }
     await opts.yieldToMain?.();
@@ -302,20 +490,44 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
   // Two of the three payments queued by the rain are refunded; one is left for the demo.
   const waiverItems = listExceptions(officer).filter((e) => e.kind === 'waiver_paid');
   for (const e of waiverItems.slice(0, Math.max(0, waiverItems.length - 1)))
-    resolveException(officer, e.id, { resolution: 'refund', note: 'Refunded: the section closed for rain' });
+    resolveException(officer, e.id, {
+      resolution: 'refund',
+      note: 'Refunded: the section closed for rain',
+    });
   const sku = marketIds['SKU'] as number;
   const skuStalls = stallsOf(db, sku);
   const exempt = skuStalls.find(
-    (s) => s.sectionCode === 'C' && !get(db, 'SELECT id FROM coverage WHERE stall_id = ? AND released_at IS NULL AND date >= ?', s.id, today),
+    (s) =>
+      s.sectionCode === 'C' &&
+      !get(
+        db,
+        'SELECT id FROM coverage WHERE stall_id = ? AND released_at IS NULL AND date >= ?',
+        s.id,
+        today,
+      ),
   );
-  if (exempt) addExemption(officer, { stallId: exempt.id, fromDate: today, toDate: addDays(today, 29), reason: 'County nursery stall, cleared by the revenue officer' });
-  payDay('SKU', today, { rate: 0.34, weeklyChance: 0, only: (no) => !['A1', 'A2', 'A5', 'B1'].includes(no) });
+  if (exempt)
+    addExemption(officer, {
+      stallId: exempt.id,
+      fromDate: today,
+      toDate: addDays(today, 29),
+      reason: 'County nursery stall, cleared by the revenue officer',
+    });
+  payDay('SKU', today, {
+    rate: 0.34,
+    weeklyChance: 0,
+    only: (no) => !['A1', 'A2', 'A5', 'B1'].includes(no),
+  });
   payDay('KVL', today, { rate: 0.3, weeklyChance: 0 });
   payDay('DRM', today, { rate: 0.3, weeklyChance: 0 });
   const flagged = skuStalls.find((s) => s.no === 'C9');
   if (flagged) {
     at(today, 9, 30);
-    flagStall(ctxFor(collectorActor(ids.juma, 'SKU')), flagged.id, 'Shut for over a week, neighbours say the trader has left');
+    flagStall(
+      ctxFor(collectorActor(ids.juma, 'SKU')),
+      flagged.id,
+      'Shut for over a week, neighbours say the trader has left',
+    );
   }
   // A trader reports a problem with a receipt from two days ago: paid for B2 but the receipt says A5.
   const disputed = get<{ id: number }>(
@@ -326,7 +538,11 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<void> {
   );
   if (disputed) {
     at(today, 8, 15);
-    raiseDispute({ db, now: clock, actor: PUBLIC_ACTOR, requestId: 'seed', keys }, disputed.id, 'I paid for stall B2 but the receipt shows A5');
+    raiseDispute(
+      { db, now: clock, actor: PUBLIC_ACTOR, requestId: 'seed', keys },
+      disputed.id,
+      'I paid for stall B2 but the receipt shows A5',
+    );
   }
   t = opts.now;
 }

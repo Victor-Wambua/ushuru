@@ -23,4 +23,9 @@ export interface Ctx {
 }
 
 export const SYSTEM_ACTOR: Actor = { id: null, name: 'System', role: 'officer', marketIds: [] };
-export const PUBLIC_ACTOR: Actor = { id: null, name: 'Public visitor', role: 'public', marketIds: [] };
+export const PUBLIC_ACTOR: Actor = {
+  id: null,
+  name: 'Public visitor',
+  role: 'public',
+  marketIds: [],
+};

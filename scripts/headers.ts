@@ -8,7 +8,9 @@ import { deriveKeys } from '../server/domain/keys.ts';
 
 const config = { ...DEFAULT_CONFIG, secret: 'header-dump-not-a-real-secret' };
 const app = createApp({ db: openNodeDb(), config, keys: await deriveKeys(config) });
-const res = await app.request('http://ushuru.test/api/health', { headers: { host: 'ushuru.test' } });
+const res = await app.request('http://ushuru.test/api/health', {
+  headers: { host: 'ushuru.test' },
+});
 console.log(`HTTP ${res.status} GET /api/health (server code, as a deployment would send it)`);
 for (const [k, v] of [...res.headers.entries()].sort()) console.log(`${k}: ${v}`);
 const login = await app.request('http://ushuru.test/api/auth/login', {

@@ -11,13 +11,24 @@ import { assertMarket } from './scope.ts';
 
 /** Set-up: markets, sections, stalls, traders, fee schedules, the calendar, waivers and exemptions. Every change is audited. */
 
-export function addMarket(ctx: Ctx, m: { code: string; name: string; tradingDays: number }): number {
-  if (!/^[A-Z]{3}$/.test(m.code)) throw unprocessable('Use three capital letters for the market code.', 'code');
+export function addMarket(
+  ctx: Ctx,
+  m: { code: string; name: string; tradingDays: number },
+): number {
+  if (!/^[A-Z]{3}$/.test(m.code))
+    throw unprocessable('Use three capital letters for the market code.', 'code');
   if (!Number.isInteger(m.tradingDays) || m.tradingDays < 1 || m.tradingDays > 127)
     throw unprocessable('Choose at least one trading day.', 'tradingDays');
   return tx(ctx.db, () => {
-    if (get(ctx.db, 'SELECT id FROM markets WHERE code = ?', m.code)) throw conflict('That market code is taken.', 'duplicate_code');
-    const id = insert(ctx.db, 'INSERT INTO markets (code, name, trading_days) VALUES (?,?,?)', m.code, m.name, m.tradingDays);
+    if (get(ctx.db, 'SELECT id FROM markets WHERE code = ?', m.code))
+      throw conflict('That market code is taken.', 'duplicate_code');
+    const id = insert(
+      ctx.db,
+      'INSERT INTO markets (code, name, trading_days) VALUES (?,?,?)',
+      m.code,
+      m.name,
+      m.tradingDays,
+    );
     audit(ctx, 'market.create', 'market', id, { code: m.code });
     return id;
   });
@@ -30,7 +41,13 @@ export function addSection(ctx: Ctx, marketId: number, code: string, name: strin
     getMarket(ctx.db, marketId);
     if (get(ctx.db, 'SELECT id FROM sections WHERE market_id = ? AND code = ?', marketId, code))
       throw conflict('That section letter is taken in this market.', 'duplicate_code');
-    const id = insert(ctx.db, 'INSERT INTO sections (market_id, code, name) VALUES (?,?,?)', marketId, code, name);
+    const id = insert(
+      ctx.db,
+      'INSERT INTO sections (market_id, code, name) VALUES (?,?,?)',
+      marketId,
+      code,
+      name,
+    );
     audit(ctx, 'section.create', 'section', id, { marketId, code });
     return id;
   });
@@ -48,18 +65,30 @@ export interface NewStall {
 export async function addStall(ctx: Ctx, s: NewStall): Promise<number> {
   assertMarket(ctx, s.marketId);
   const no = s.no.trim().toUpperCase();
-  if (!/^[A-Z][0-9]{1,3}$/.test(no)) throw unprocessable('Use a letter then 1 to 3 digits, like A12.', 'no');
-  if (!STALL_TYPES.includes(s.stallType)) throw unprocessable('Choose a kind of stall.', 'stallType');
+  if (!/^[A-Z][0-9]{1,3}$/.test(no))
+    throw unprocessable('Use a letter then 1 to 3 digits, like A12.', 'no');
+  if (!STALL_TYPES.includes(s.stallType))
+    throw unprocessable('Choose a kind of stall.', 'stallType');
   let phone: { masked: string; hash: string; enc: string } | null = null;
   if (s.trader?.phone) {
     const p = normalisePhone(s.trader.phone);
     if (!p) throw unprocessable('Enter a Safaricom number like 0712 345 678.', 'phone');
-    phone = { masked: maskPhone(p), hash: await hmacHex(ctx.keys.phoneHash, p), enc: await encryptText(ctx.keys.phoneEnc, p) };
+    phone = {
+      masked: maskPhone(p),
+      hash: await hmacHex(ctx.keys.phoneHash, p),
+      enc: await encryptText(ctx.keys.phoneEnc, p),
+    };
   }
   return tx(ctx.db, () => {
     getMarket(ctx.db, s.marketId);
-    const section = get<{ id: number }>(ctx.db, 'SELECT id FROM sections WHERE market_id = ? AND code = ?', s.marketId, no.slice(0, 1));
-    if (!section) throw unprocessable(`There is no section ${no.slice(0, 1)} in this market.`, 'no');
+    const section = get<{ id: number }>(
+      ctx.db,
+      'SELECT id FROM sections WHERE market_id = ? AND code = ?',
+      s.marketId,
+      no.slice(0, 1),
+    );
+    if (!section)
+      throw unprocessable(`There is no section ${no.slice(0, 1)} in this market.`, 'no');
     if (get(ctx.db, 'SELECT id FROM stalls WHERE market_id = ? AND no = ?', s.marketId, no))
       throw conflict(`Stall ${no} already exists in this market.`, 'duplicate_stall');
     const now = ctx.now();
@@ -92,7 +121,13 @@ export async function addStall(ctx: Ctx, s: NewStall): Promise<number> {
         phone?.enc ?? '',
         now,
       );
-      insert(ctx.db, 'INSERT INTO stall_assignments (stall_id, trader_id, from_date) VALUES (?,?,?)', id, tid, nairobiDate(now));
+      insert(
+        ctx.db,
+        'INSERT INTO stall_assignments (stall_id, trader_id, from_date) VALUES (?,?,?)',
+        id,
+        tid,
+        nairobiDate(now),
+      );
     }
     audit(ctx, 'stall.create', 'stall', id, { market: s.marketId, no, type: s.stallType });
     return id;
@@ -105,7 +140,8 @@ export async function addStall(ctx: Ctx, s: NewStall): Promise<number> {
  */
 export function eraseTrader(ctx: Ctx, traderId: number): void {
   tx(ctx.db, () => {
-    if (!get(ctx.db, 'SELECT id FROM traders WHERE id = ?', traderId)) throw notFound('We could not find that trader.');
+    if (!get(ctx.db, 'SELECT id FROM traders WHERE id = ?', traderId))
+      throw notFound('We could not find that trader.');
     run(
       ctx.db,
       `UPDATE traders SET first_name = 'Removed', phone_masked = '', phone_hash = '', phone_enc = '', erased_at = ? WHERE id = ?`,
@@ -131,15 +167,19 @@ export interface NewSchedule {
  */
 export function addSchedule(ctx: Ctx, s: NewSchedule): number {
   assertMarket(ctx, s.marketId);
-  if (!STALL_TYPES.includes(s.stallType)) throw unprocessable('Choose a kind of stall.', 'stallType');
+  if (!STALL_TYPES.includes(s.stallType))
+    throw unprocessable('Choose a kind of stall.', 'stallType');
   for (const [field, v] of [
     ['dailyKes', s.dailyKes],
     ['weeklyKes', s.weeklyKes],
     ['monthlyKes', s.monthlyKes],
   ] as const)
-    if (!Number.isSafeInteger(v) || v < 1) throw unprocessable('Enter a whole number of shillings.', field);
-  if (s.weeklyKes < s.dailyKes) throw unprocessable('A weekly pass cannot cost less than one day.', 'weeklyKes');
-  if (s.monthlyKes < s.weeklyKes) throw unprocessable('A monthly pass cannot cost less than a weekly pass.', 'monthlyKes');
+    if (!Number.isSafeInteger(v) || v < 1)
+      throw unprocessable('Enter a whole number of shillings.', field);
+  if (s.weeklyKes < s.dailyKes)
+    throw unprocessable('A weekly pass cannot cost less than one day.', 'weeklyKes');
+  if (s.monthlyKes < s.weeklyKes)
+    throw unprocessable('A monthly pass cannot cost less than a weekly pass.', 'monthlyKes');
   return tx(ctx.db, () => {
     getMarket(ctx.db, s.marketId);
     const today = nairobiDate(ctx.now());
@@ -150,8 +190,19 @@ export function addSchedule(ctx: Ctx, s: NewSchedule): number {
         'effectiveFrom',
         'effective_in_past',
       );
-    if (get(ctx.db, 'SELECT id FROM fee_schedules WHERE market_id = ? AND stall_type = ? AND effective_from = ?', s.marketId, s.stallType, s.effectiveFrom))
-      throw conflict('A fee already starts on that date for this kind of stall.', 'duplicate_schedule');
+    if (
+      get(
+        ctx.db,
+        'SELECT id FROM fee_schedules WHERE market_id = ? AND stall_type = ? AND effective_from = ?',
+        s.marketId,
+        s.stallType,
+        s.effectiveFrom,
+      )
+    )
+      throw conflict(
+        'A fee already starts on that date for this kind of stall.',
+        'duplicate_schedule',
+      );
     const id = insert(
       ctx.db,
       `INSERT INTO fee_schedules (market_id, stall_type, effective_from, daily_kes, weekly_kes, monthly_kes, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)`,
@@ -169,12 +220,23 @@ export function addSchedule(ctx: Ctx, s: NewSchedule): number {
   });
 }
 
-export function addCalendarDay(ctx: Ctx, c: { marketId: number; date: string; kind: 'holiday' | 'extra'; note: string }): number {
+export function addCalendarDay(
+  ctx: Ctx,
+  c: { marketId: number; date: string; kind: 'holiday' | 'extra'; note: string },
+): number {
   assertMarket(ctx, c.marketId);
   return tx(ctx.db, () => {
     getMarket(ctx.db, c.marketId);
-    if (isDayClosed(ctx.db, c.marketId, c.date)) throw conflict('That day has been closed, so its calendar cannot change.', 'day_closed');
-    if (get(ctx.db, 'SELECT id FROM market_calendar WHERE market_id = ? AND date = ?', c.marketId, c.date))
+    if (isDayClosed(ctx.db, c.marketId, c.date))
+      throw conflict('That day has been closed, so its calendar cannot change.', 'day_closed');
+    if (
+      get(
+        ctx.db,
+        'SELECT id FROM market_calendar WHERE market_id = ? AND date = ?',
+        c.marketId,
+        c.date,
+      )
+    )
       throw conflict('That date is already in the calendar.', 'duplicate_date');
     const id = insert(
       ctx.db,
@@ -192,14 +254,22 @@ export function addCalendarDay(ctx: Ctx, c: { marketId: number; date: string; ki
 }
 
 /** Mark a stall active or inactive from a date, with a reason, so the register stays current. Past days are not rewritten. */
-export function setStallStatus(ctx: Ctx, stallId: number, status: 'active' | 'inactive', reason: string, fromDate?: string): void {
+export function setStallStatus(
+  ctx: Ctx,
+  stallId: number,
+  status: 'active' | 'inactive',
+  reason: string,
+  fromDate?: string,
+): void {
   tx(ctx.db, () => {
     const stall = getStall(ctx.db, stallId);
     assertMarket(ctx, stall.marketId);
     const today = nairobiDate(ctx.now());
     const from = fromDate ?? today;
-    if (from < today) throw unprocessable('A stall cannot be changed for a day that has passed.', 'fromDate');
-    if (isDayClosed(ctx.db, stall.marketId, from)) throw conflict('That day has been closed.', 'day_closed');
+    if (from < today)
+      throw unprocessable('A stall cannot be changed for a day that has passed.', 'fromDate');
+    if (isDayClosed(ctx.db, stall.marketId, from))
+      throw conflict('That day has been closed.', 'day_closed');
     insert(
       ctx.db,
       'INSERT INTO stall_status_log (stall_id, from_date, status, reason, changed_by, at) VALUES (?,?,?,?,?,?)',
@@ -215,12 +285,16 @@ export function setStallStatus(ctx: Ctx, stallId: number, status: 'active' | 'in
 }
 
 /** Exempt a stall for a range of dates, with a reason. Explicit, audited, never retroactive. */
-export function addExemption(ctx: Ctx, e: { stallId: number; fromDate: string; toDate: string; reason: string }): number {
+export function addExemption(
+  ctx: Ctx,
+  e: { stallId: number; fromDate: string; toDate: string; reason: string },
+): number {
   return tx(ctx.db, () => {
     const stall = getStall(ctx.db, e.stallId);
     assertMarket(ctx, stall.marketId);
     const today = nairobiDate(ctx.now());
-    if (e.fromDate < today) throw unprocessable('An exemption cannot start on a day that has passed.', 'fromDate');
+    if (e.fromDate < today)
+      throw unprocessable('An exemption cannot start on a day that has passed.', 'fromDate');
     if (e.toDate < e.fromDate) throw unprocessable('The end date is before the start.', 'toDate');
     const paid = get<{ date: string }>(
       ctx.db,
@@ -229,7 +303,11 @@ export function addExemption(ctx: Ctx, e: { stallId: number; fromDate: string; t
       e.fromDate,
       e.toDate,
     );
-    if (paid) throw conflict(`Stall ${stall.no} is already paid for ${paid.date}, so it cannot be exempt then.`, 'already_paid');
+    if (paid)
+      throw conflict(
+        `Stall ${stall.no} is already paid for ${paid.date}, so it cannot be exempt then.`,
+        'already_paid',
+      );
     const id = insert(
       ctx.db,
       'INSERT INTO exemptions (stall_id, from_date, to_date, reason, created_by, created_at) VALUES (?,?,?,?,?,?)',
@@ -258,9 +336,19 @@ export function addWaiver(
   return tx(ctx.db, () => {
     getMarket(ctx.db, w.marketId);
     const today = nairobiDate(ctx.now());
-    if (w.date < today) throw unprocessable('A waiver cannot be added for a day that has passed.', 'date');
-    if (isDayClosed(ctx.db, w.marketId, w.date)) throw conflict('That day has been closed.', 'day_closed');
-    if (w.sectionId !== null && !get(ctx.db, 'SELECT id FROM sections WHERE id = ? AND market_id = ?', w.sectionId, w.marketId))
+    if (w.date < today)
+      throw unprocessable('A waiver cannot be added for a day that has passed.', 'date');
+    if (isDayClosed(ctx.db, w.marketId, w.date))
+      throw conflict('That day has been closed.', 'day_closed');
+    if (
+      w.sectionId !== null &&
+      !get(
+        ctx.db,
+        'SELECT id FROM sections WHERE id = ? AND market_id = ?',
+        w.sectionId,
+        w.marketId,
+      )
+    )
       throw unprocessable('That section is not in this market.', 'sectionId');
     const id = insert(
       ctx.db,
@@ -272,7 +360,13 @@ export function addWaiver(
       ctx.actor.id,
       ctx.now(),
     );
-    const paid = all<{ receipt_id: number; stall_id: number; no: string; amount: number; channel: string }>(
+    const paid = all<{
+      receipt_id: number;
+      stall_id: number;
+      no: string;
+      amount: number;
+      channel: string;
+    }>(
       ctx.db,
       `SELECT DISTINCT r.id AS receipt_id, s.id AS stall_id, s.no, p.amount_kes AS amount, p.channel
          FROM coverage c JOIN receipts r ON r.id = c.receipt_id JOIN payments p ON p.id = c.payment_id

@@ -25,14 +25,23 @@ const PUBLIC_NAV: NavItem[] = [
   { href: '/signin', label: S.nav.staff, match: is('/signin') },
 ];
 
-const DASH: NavItem = { href: '/dashboard', label: S.nav.dashboard, match: is('/dashboard', '/report') };
+const DASH: NavItem = {
+  href: '/dashboard',
+  label: S.nav.dashboard,
+  match: is('/dashboard', '/report'),
+};
 const BANK: NavItem = { href: '/banking', label: S.nav.banking, match: is('/banking') };
 const EXC: NavItem = { href: '/exceptions', label: S.nav.exceptions, match: is('/exceptions') };
 const SETUP: NavItem = { href: '/setup', label: S.nav.setup, match: is('/setup') };
 const RECORDS: NavItem = { href: '/records', label: S.nav.records, match: is('/records') };
 
 const STAFF_NAV: Record<Role, NavItem[]> = {
-  collector: [{ href: '/round', label: S.nav.round, match: is('/round') }, { href: '/endofday', label: S.nav.endOfDay, match: is('/endofday') }, BANK, VERIFY],
+  collector: [
+    { href: '/round', label: S.nav.round, match: is('/round') },
+    { href: '/endofday', label: S.nav.endOfDay, match: is('/endofday') },
+    BANK,
+    VERIFY,
+  ],
   supervisor: [DASH, BANK, EXC, SETUP, VERIFY],
   officer: [DASH, EXC, BANK, SETUP, RECORDS, VERIFY],
   auditor: [DASH, EXC, BANK, RECORDS, SETUP, VERIFY],
@@ -67,7 +76,14 @@ export function buildShell(demo: Demo): Shell {
       { class: 'cluster' },
       button(S.demo.reset, {
         small: true,
-        onclick: () => confirmDialog(S.demo.resetConfirmTitle, [h('p', null, S.demo.resetConfirmBody)], S.demo.reset, () => demo.reset(), true),
+        onclick: () =>
+          confirmDialog(
+            S.demo.resetConfirmTitle,
+            [h('p', null, S.demo.resetConfirmBody)],
+            S.demo.reset,
+            () => demo.reset(),
+            true,
+          ),
       }),
       h('a', { href: 'https://github.com/Victor-Wambua/ushuru' }, S.footer.source),
     ),
@@ -90,11 +106,21 @@ export function buildShell(demo: Demo): Shell {
   const demoBar = h(
     'aside',
     { class: 'demo-bar no-print', 'aria-label': S.demo.detailsLabel },
-    h('div', { class: 'demo-line' }, h('p', null, h('strong', null, 'Demo. '), S.demo.short), toggle),
+    h(
+      'div',
+      { class: 'demo-line' },
+      h('p', null, h('strong', null, 'Demo. '), S.demo.short),
+      toggle,
+    ),
     detailsPanel,
   );
 
-  const top = h('header', { class: 'top' }, h('a', { class: 'wordmark', href: '#/' }, 'Ush', h('span', null, 'uru')), who);
+  const top = h(
+    'header',
+    { class: 'top' },
+    h('a', { class: 'wordmark', href: '#/' }, 'Ush', h('span', null, 'uru')),
+    who,
+  );
   const foot = h(
     'footer',
     { class: 'foot' },
@@ -104,7 +130,18 @@ export function buildShell(demo: Demo): Shell {
   );
 
   root.append(
-    h('a', { class: 'skip', href: '#main', onclick: (e: Event) => { e.preventDefault(); outlet.focus(); } }, 'Skip to content'),
+    h(
+      'a',
+      {
+        class: 'skip',
+        href: '#main',
+        onclick: (e: Event) => {
+          e.preventDefault();
+          outlet.focus();
+        },
+      },
+      'Skip to content',
+    ),
     demoBar,
     top,
     frame,
@@ -123,7 +160,10 @@ export function buildShell(demo: Demo): Shell {
     new ResizeObserver(() =>
       requestAnimationFrame(() => {
         const fixed = getComputedStyle(nav).position === 'fixed';
-        document.documentElement.style.setProperty('--nav-h', fixed ? `${nav.offsetHeight}px` : '0px');
+        document.documentElement.style.setProperty(
+          '--nav-h',
+          fixed ? `${nav.offsetHeight}px` : '0px',
+        );
       }),
     ).observe(nav);
   }
@@ -151,7 +191,8 @@ export function buildShell(demo: Demo): Shell {
         : [h('span', { class: 'who-tag' }, S.tagline)]),
     );
     const list = h('ul', null);
-    for (const i of items()) list.append(h('li', null, h('a', { href: `#${i.href}`, 'data-path': i.href }, i.label)));
+    for (const i of items())
+      list.append(h('li', null, h('a', { href: `#${i.href}`, 'data-path': i.href }, i.label)));
     nav.replaceChildren(list);
   }
 

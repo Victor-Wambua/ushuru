@@ -32,12 +32,14 @@ export function post(ctx: Ctx, input: JournalInput): number {
   let debit = 0;
   let credit = 0;
   for (const l of input.lines) {
-    if (!isPositiveKes(l.amount)) throw new Error('Journal amounts must be positive whole shillings');
+    if (!isPositiveKes(l.amount))
+      throw new Error('Journal amounts must be positive whole shillings');
     if (!(l.account in ACCOUNT_NAME)) throw new Error(`Unknown account ${l.account}`);
     if (l.side === 'D') debit += l.amount;
     else credit += l.amount;
   }
-  if (debit !== credit) throw new Error(`Unbalanced journal entry: debits ${debit}, credits ${credit}`);
+  if (debit !== credit)
+    throw new Error(`Unbalanced journal entry: debits ${debit}, credits ${credit}`);
   const entryId = insert(
     ctx.db,
     `INSERT INTO journal_entries (at, biz_date, market_id, collector_id, channel, kind, ref_type, ref_id, memo, total_kes, created_by)
@@ -55,7 +57,14 @@ export function post(ctx: Ctx, input: JournalInput): number {
     ctx.actor.id,
   );
   for (const l of input.lines) {
-    insert(ctx.db, `INSERT INTO journal_lines (entry_id, account, side, amount_kes) VALUES (?,?,?,?)`, entryId, l.account, l.side, l.amount);
+    insert(
+      ctx.db,
+      `INSERT INTO journal_lines (entry_id, account, side, amount_kes) VALUES (?,?,?,?)`,
+      entryId,
+      l.account,
+      l.side,
+      l.amount,
+    );
   }
   return entryId;
 }
@@ -75,7 +84,12 @@ export function trialBalance(db: Db): TrialBalanceRow[] {
             COALESCE(SUM(CASE WHEN side='C' THEN amount_kes END),0) AS c
        FROM journal_lines GROUP BY account ORDER BY account`,
   );
-  return rows.map((r) => ({ account: r.account, name: ACCOUNT_NAME[r.account] ?? r.account, debit: r.d, credit: r.c }));
+  return rows.map((r) => ({
+    account: r.account,
+    name: ACCOUNT_NAME[r.account] ?? r.account,
+    debit: r.d,
+    credit: r.c,
+  }));
 }
 
 /** Net balance of an account (debits minus credits). */

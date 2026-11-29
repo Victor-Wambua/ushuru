@@ -53,7 +53,9 @@ export async function startDemo(): Promise<Demo> {
     if (!reuse || !stored) throw new Error('seed');
     db = openSqlJsDb(SQL, stored.bytes);
     seededOn = stored.seededOn;
-    secret = get<{ value: string }>(db, `SELECT value FROM settings WHERE key = 'demo_secret'`)?.value ?? '';
+    secret =
+      get<{ value: string }>(db, `SELECT value FROM settings WHERE key = 'demo_secret'`)?.value ??
+      '';
     if (!secret) throw new Error('seed');
   } catch {
     db = openSqlJsDb(SQL);
@@ -71,7 +73,13 @@ export async function startDemo(): Promise<Demo> {
   }
 
   performance.mark('ush:data-ready');
-  const config: Config = { ...DEFAULT_CONFIG, secret, idleTimeoutMs: 20 * 60_000, allowScenarios: true, demo: true };
+  const config: Config = {
+    ...DEFAULT_CONFIG,
+    secret,
+    idleTimeoutMs: 20 * 60_000,
+    allowScenarios: true,
+    demo: true,
+  };
   const keys = await deriveKeys(config);
 
   // The in-browser simulator keeps its payments in localStorage so a reload mid-payment can resume.
@@ -138,7 +146,9 @@ export async function startDemo(): Promise<Demo> {
       await clearSnapshot();
       try {
         localStorage.removeItem(SIM_KEY);
-        for (const k of Object.keys(localStorage)) if (k.startsWith('ushuru-outbox') || k.startsWith('ushuru-hold')) localStorage.removeItem(k);
+        for (const k of Object.keys(localStorage))
+          if (k.startsWith('ushuru-outbox') || k.startsWith('ushuru-hold'))
+            localStorage.removeItem(k);
         sessionStorage.clear();
       } catch {
         /* ignore */

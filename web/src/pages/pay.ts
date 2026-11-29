@@ -18,7 +18,16 @@ interface Quote {
   stall: { no: string; section: string; typeLabel: string };
   traderInitial: string | null;
   today: string;
-  options: { kind: PeriodKind; label: string; amountKes: number; coversFrom: string | null; coversTo: string | null; marketDays: number; available: boolean; reason: string | null }[];
+  options: {
+    kind: PeriodKind;
+    label: string;
+    amountKes: number;
+    coversFrom: string | null;
+    coversTo: string | null;
+    marketDays: number;
+    available: boolean;
+    reason: string | null;
+  }[];
 }
 interface Markets {
   markets: { code: string; name: string }[];
@@ -49,14 +58,24 @@ function followPayment(stage: HTMLElement, first: PayRequestView & { token: stri
     stage,
     progressPanel({
       first,
-      fetchState: (id) => api.get<PayRequestView>(`/api/public/pay/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`),
+      fetchState: (id) =>
+        api.get<PayRequestView>(
+          `/api/public/pay/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`,
+        ),
       onPaid: () => forget(),
       onChange: (v) => {
         if (['failed', 'cancelled', 'timed_out', 'needs_review'].includes(v.status)) forget();
       },
       actions: (v) =>
-        ['succeeded', 'failed', 'cancelled', 'timed_out', 'needs_review', 'abandoned'].includes(v.status)
-          ? [button(v.status === 'succeeded' ? P.another : P.tryAgain, { kind: 'primary', onclick: () => refresh() })]
+        ['succeeded', 'failed', 'cancelled', 'timed_out', 'needs_review', 'abandoned'].includes(
+          v.status,
+        )
+          ? [
+              button(v.status === 'succeeded' ? P.another : P.tryAgain, {
+                kind: 'primary',
+                onclick: () => refresh(),
+              }),
+            ]
           : [],
     }),
   );
@@ -69,7 +88,11 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
   const root = h(
     'div',
     { class: 'stack narrow' },
-    h('div', { class: 'page-head' }, h('div', null, h('h1', { id: 'page-title', tabindex: '-1' }, P.title), h('p', null, P.lead))),
+    h(
+      'div',
+      { class: 'page-head' },
+      h('div', null, h('h1', { id: 'page-title', tabindex: '-1' }, P.title), h('p', null, P.lead)),
+    ),
     !navigator.onLine ? notice('warn', null, P.offline) : null,
     stage,
   );
@@ -79,8 +102,14 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
     const raw = sessionStorage.getItem(PENDING);
     if (raw) {
       const p = JSON.parse(raw) as { id: string; token: string };
-      const view = await api.get<PayRequestView>(`/api/public/pay/${encodeURIComponent(p.id)}?token=${encodeURIComponent(p.token)}`);
-      if (view.status === 'pending' || view.status === 'creating' || (view.status === 'succeeded' && view.receipt)) {
+      const view = await api.get<PayRequestView>(
+        `/api/public/pay/${encodeURIComponent(p.id)}?token=${encodeURIComponent(p.token)}`,
+      );
+      if (
+        view.status === 'pending' ||
+        view.status === 'creating' ||
+        (view.status === 'succeeded' && view.receipt)
+      ) {
         followPayment(stage, { ...view, token: p.token });
         return root;
       }
@@ -102,14 +131,26 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
         value: query.get('market') ?? info.markets[0]?.code ?? '',
         options: info.markets.map((m) => ({ value: m.code, label: m.name })),
       },
-      { name: 'stall', label: P.stall, required: true, hint: P.stallHint, value: query.get('stall') ?? '', maxlength: 4, autocomplete: 'off', enterkeyhint: 'go' },
+      {
+        name: 'stall',
+        label: P.stall,
+        required: true,
+        hint: P.stallHint,
+        value: query.get('stall') ?? '',
+        maxlength: 4,
+        autocomplete: 'off',
+        enterkeyhint: 'go',
+      },
     ],
     onSubmit: async (v) => {
       let quote: Quote;
       try {
-        quote = await api.get<Quote>(`/api/public/quote?market=${encodeURIComponent(v.market as string)}&stall=${encodeURIComponent(v.stall as string)}`);
+        quote = await api.get<Quote>(
+          `/api/public/quote?market=${encodeURIComponent(v.market as string)}&stall=${encodeURIComponent(v.stall as string)}`,
+        );
       } catch (e) {
-        if (e instanceof ApiError && e.status === 404) throw new ApiError(422, 'not_found', P.notFound, 'stall');
+        if (e instanceof ApiError && e.status === 404)
+          throw new ApiError(422, 'not_found', P.notFound, 'stall');
         throw e;
       }
       showQuote(quote);
@@ -124,21 +165,46 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
     const firstOpen = q.options.find((o) => o.available)?.kind ?? 'day';
     let kind: PeriodKind = firstOpen;
     let provider: ProviderId = 'simulator';
-    const phone = h('input', { id: ids.phone, name: 'phone', type: 'tel', inputmode: 'tel', autocomplete: 'tel', enterkeyhint: 'go', 'aria-describedby': `${ids.phone}-hint ${ids.phone}-err` });
+    const phone = h('input', {
+      id: ids.phone,
+      name: 'phone',
+      type: 'tel',
+      inputmode: 'tel',
+      autocomplete: 'tel',
+      enterkeyhint: 'go',
+      'aria-describedby': `${ids.phone}-hint ${ids.phone}-err`,
+    });
     const phoneErr = h('p', { id: `${ids.phone}-err`, class: 'field-error', hidden: true });
     const ack = h('input', { id: ids.ack, type: 'checkbox' });
     const ackErr = h('p', { class: 'field-error', hidden: true });
     const ackBox = h(
       'div',
       { class: 'stack-s', hidden: true },
-      notice('warn', 'Before you use the sandbox', 'This sends a real prompt to a real phone. Use only your own number.'),
+      notice(
+        'warn',
+        'Before you use the sandbox',
+        'This sends a real prompt to a real phone. Use only your own number.',
+      ),
       h('div', { class: 'check' }, ack, h('label', { for: ids.ack }, P.sandboxAck)),
       ackErr,
     );
-    const scenario = h('select', { id: ids.scn }, ...SCENARIOS.map((s) => h('option', { value: s }, P.scenarios[s] ?? s)));
-    const scenarioBox = h('div', { class: 'field', hidden: !info.allowScenarios }, h('label', { for: ids.scn }, P.outcome), scenario);
+    const scenario = h(
+      'select',
+      { id: ids.scn },
+      ...SCENARIOS.map((s) => h('option', { value: s }, P.scenarios[s] ?? s)),
+    );
+    const scenarioBox = h(
+      'div',
+      { class: 'field', hidden: !info.allowScenarios },
+      h('label', { for: ids.scn }, P.outcome),
+      scenario,
+    );
     const summary = h('div', { 'aria-live': 'assertive' });
-    const sandboxNote = h('p', { class: 'hint', hidden: true }, `This charges a flat ${formatKes(SANDBOX_CHARGE_KES)} test, whatever the fee. It is kept out of the fee total.`);
+    const sandboxNote = h(
+      'p',
+      { class: 'hint', hidden: true },
+      `This charges a flat ${formatKes(SANDBOX_CHARGE_KES)} test, whatever the fee. It is kept out of the fee total.`,
+    );
     const syncProvider = () => {
       ackBox.hidden = provider !== 'sandbox';
       sandboxNote.hidden = provider !== 'sandbox';
@@ -154,7 +220,15 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
         h(
           'div',
           { class: 'check' },
-          h('input', { type: 'radio', name: 'kind', id: `${ids.ack}-k-${o.kind}`, value: o.kind, checked: o.kind === firstOpen, disabled: !o.available, onchange: () => (kind = o.kind) }),
+          h('input', {
+            type: 'radio',
+            name: 'kind',
+            id: `${ids.ack}-k-${o.kind}`,
+            value: o.kind,
+            checked: o.kind === firstOpen,
+            disabled: !o.available,
+            onchange: () => (kind = o.kind),
+          }),
           h(
             'label',
             { for: `${ids.ack}-k-${o.kind}` },
@@ -163,7 +237,9 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
             h(
               'span',
               { class: 'muted' },
-              o.available && o.coversFrom && o.coversTo ? P.covers(formatDate(o.coversFrom), formatDate(o.coversTo), o.marketDays) : `${P.notAvailable}: ${o.reason ?? ''}`,
+              o.available && o.coversFrom && o.coversTo
+                ? P.covers(formatDate(o.coversFrom), formatDate(o.coversTo), o.marketDays)
+                : `${P.notAvailable}: ${o.reason ?? ''}`,
             ),
           ),
         ),
@@ -177,13 +253,31 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
         h(
           'div',
           { class: 'check' },
-          h('input', { type: 'radio', name: 'provider', id: `${ids.ack}-p-${p}`, value: p, checked: p === 'simulator', onchange: () => { provider = p; syncProvider(); } }),
+          h('input', {
+            type: 'radio',
+            name: 'provider',
+            id: `${ids.ack}-p-${p}`,
+            value: p,
+            checked: p === 'simulator',
+            onchange: () => {
+              provider = p;
+              syncProvider();
+            },
+          }),
           h(
             'label',
             { for: `${ids.ack}-p-${p}` },
-            h('strong', null, p === 'simulator' ? P.simulator : p === 'gateway' ? P.gateway : P.sandbox),
+            h(
+              'strong',
+              null,
+              p === 'simulator' ? P.simulator : p === 'gateway' ? P.gateway : P.sandbox,
+            ),
             h('br'),
-            h('span', { class: 'muted' }, p === 'simulator' ? P.simulatorHint : p === 'gateway' ? P.gatewayHint : P.sandboxHint),
+            h(
+              'span',
+              { class: 'muted' },
+              p === 'simulator' ? P.simulatorHint : p === 'gateway' ? P.gatewayHint : P.sandboxHint,
+            ),
           ),
         ),
       ),
@@ -193,9 +287,22 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
       'form',
       { class: 'form', novalidate: true, 'aria-label': 'Pay the fee' },
       summary,
-      h('div', { class: 'notice notice--info' }, h('strong', null, `${q.market.name}, stall ${q.stall.no}`), h('p', null, P.stallFor(q.stall.no, q.stall.section, q.traderInitial)), h('p', { class: 'hint' }, P.initialNote)),
+      h(
+        'div',
+        { class: 'notice notice--info' },
+        h('strong', null, `${q.market.name}, stall ${q.stall.no}`),
+        h('p', null, P.stallFor(q.stall.no, q.stall.section, q.traderInitial)),
+        h('p', { class: 'hint' }, P.initialNote),
+      ),
       kindGroup,
-      h('div', { class: 'field' }, h('label', { for: ids.phone }, P.phone), h('p', { class: 'hint', id: `${ids.phone}-hint` }, P.phoneHint), phone, phoneErr),
+      h(
+        'div',
+        { class: 'field' },
+        h('label', { for: ids.phone }, P.phone),
+        h('p', { class: 'hint', id: `${ids.phone}-hint` }, P.phoneHint),
+        phone,
+        phoneErr,
+      ),
       providerBox,
       sandboxNote,
       ackBox,
@@ -236,7 +343,11 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
           sandboxAcknowledged: provider === 'sandbox' && ack.checked,
         };
         // One key per distinct request: a double tap or a retry after a lost answer cannot create a second payment.
-        const view = await api.post<PayRequestView & { token: string | null }>('/api/public/pay', body, keyFor(keys, 'pay', { ...body, phone: '' }));
+        const view = await api.post<PayRequestView & { token: string | null }>(
+          '/api/public/pay',
+          body,
+          keyFor(keys, 'pay', { ...body, phone: '' }),
+        );
         followPayment(stage, view);
       } catch (err) {
         if (err instanceof ApiError && err.field === 'phone') {
@@ -260,7 +371,11 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
 
   if (query.get('market') && query.get('stall')) {
     try {
-      showQuote(await api.get<Quote>(`/api/public/quote?market=${encodeURIComponent(query.get('market') as string)}&stall=${encodeURIComponent(query.get('stall') as string)}`));
+      showQuote(
+        await api.get<Quote>(
+          `/api/public/quote?market=${encodeURIComponent(query.get('market') as string)}&stall=${encodeURIComponent(query.get('stall') as string)}`,
+        ),
+      );
     } catch {
       /* the lookup form is showing, with the values filled in */
     }

@@ -57,7 +57,11 @@ export function cashRows(db: Db, marketId: number): CashRow[] {
 
 export function cashAwaiting(db: Db, marketId: number): CashAwaiting {
   const rows = cashRows(db, marketId).filter((r) => r.outstandingKes > 0);
-  return { totalKes: rows.reduce((a, r) => a + r.outstandingKes, 0), oldestDate: rows[0]?.forDate ?? null, rows };
+  return {
+    totalKes: rows.reduce((a, r) => a + r.outstandingKes, 0),
+    oldestDate: rows[0]?.forDate ?? null,
+    rows,
+  };
 }
 
 export interface BankingRow {
@@ -126,16 +130,31 @@ export interface BankingInput {
 export function recordBanking(ctx: Ctx, input: BankingInput): BankingRow {
   assertMarket(ctx, input.marketId);
   return tx(ctx.db, () => {
-    const user = get<{ id: number; role: string }>(ctx.db, 'SELECT id, role FROM users WHERE id = ?', input.collectorId);
+    const user = get<{ id: number; role: string }>(
+      ctx.db,
+      'SELECT id, role FROM users WHERE id = ?',
+      input.collectorId,
+    );
     if (!user || user.role !== 'collector') throw notFound('We could not find that collector.');
     const today = nairobiDate(ctx.now());
-    if (input.forDate > today) throw unprocessable('Cash cannot be banked for a day that has not happened.', 'forDate');
-    if (!isKes(input.bankedKes)) throw unprocessable('Enter the banked amount in whole shillings.', 'bankedKes');
+    if (input.forDate > today)
+      throw unprocessable('Cash cannot be banked for a day that has not happened.', 'forDate');
+    if (!isKes(input.bankedKes))
+      throw unprocessable('Enter the banked amount in whole shillings.', 'bankedKes');
     const slip = input.slipRef.trim();
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(slip))
-      throw unprocessable('Use the bank slip reference: 3 to 30 letters, digits, dots or dashes.', 'slipRef');
-    const row = cashRows(ctx.db, input.marketId).find((r) => r.collectorId === input.collectorId && r.forDate === input.forDate);
-    if (!row || row.outstandingKes <= 0) throw conflict('There is no cash left to bank for that collector and day.', 'nothing_to_bank');
+      throw unprocessable(
+        'Use the bank slip reference: 3 to 30 letters, digits, dots or dashes.',
+        'slipRef',
+      );
+    const row = cashRows(ctx.db, input.marketId).find(
+      (r) => r.collectorId === input.collectorId && r.forDate === input.forDate,
+    );
+    if (!row || row.outstandingKes <= 0)
+      throw conflict(
+        'There is no cash left to bank for that collector and day.',
+        'nothing_to_bank',
+      );
     if (get(ctx.db, 'SELECT id FROM cash_banking WHERE slip_ref = ?', slip))
       throw conflict('That bank slip reference has already been recorded.', 'duplicate_slip');
     const expected = row.outstandingKes;
@@ -190,10 +209,17 @@ export function recordBanking(ctx: Ctx, input: BankingInput): BankingRow {
       memo: `Slip ${slip}`,
       lines,
     });
-    audit(ctx, 'banking.record', 'cash_banking', id, { collector: input.collectorId, forDate: input.forDate, expected, banked: input.bankedKes, variance });
+    audit(ctx, 'banking.record', 'cash_banking', id, {
+      collector: input.collectorId,
+      forDate: input.forDate,
+      expected,
+      banked: input.bankedKes,
+      variance,
+    });
     return listBanking(ctx.db, input.marketId, 1)[0] as BankingRow;
   });
 }
 
 /** What a collector still has to bank: their own rows only. */
-export const myCash = (ctx: Ctx, marketId: number): CashRow[] => cashRows(ctx.db, marketId).filter((r) => r.collectorId === ctx.actor.id);
+export const myCash = (ctx: Ctx, marketId: number): CashRow[] =>
+  cashRows(ctx.db, marketId).filter((r) => r.collectorId === ctx.actor.id);

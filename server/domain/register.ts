@@ -20,19 +20,34 @@ export interface MarketRow {
 }
 
 export function getMarket(db: Db, id: number): MarketRow {
-  const m = get<MarketRow>(db, 'SELECT id, code, name, trading_days AS tradingDays FROM markets WHERE id = ?', id);
+  const m = get<MarketRow>(
+    db,
+    'SELECT id, code, name, trading_days AS tradingDays FROM markets WHERE id = ?',
+    id,
+  );
   if (!m) throw notFound('We could not find that market.');
   return m;
 }
 
 export const marketByCode = (db: Db, code: string): MarketRow | undefined =>
-  get<MarketRow>(db, 'SELECT id, code, name, trading_days AS tradingDays FROM markets WHERE code = ?', code.toUpperCase());
+  get<MarketRow>(
+    db,
+    'SELECT id, code, name, trading_days AS tradingDays FROM markets WHERE code = ?',
+    code.toUpperCase(),
+  );
 
 export const listMarkets = (db: Db): MarketRow[] =>
-  all<MarketRow>(db, 'SELECT id, code, name, trading_days AS tradingDays FROM markets ORDER BY name');
+  all<MarketRow>(
+    db,
+    'SELECT id, code, name, trading_days AS tradingDays FROM markets ORDER BY name',
+  );
 
 export function calendarFor(db: Db, market: MarketRow): Calendar {
-  const rows = all<{ date: string; kind: 'holiday' | 'extra' }>(db, 'SELECT date, kind FROM market_calendar WHERE market_id = ?', market.id);
+  const rows = all<{ date: string; kind: 'holiday' | 'extra' }>(
+    db,
+    'SELECT date, kind FROM market_calendar WHERE market_id = ?',
+    market.id,
+  );
   return {
     tradingDays: market.tradingDays,
     holidays: new Set(rows.filter((r) => r.kind === 'holiday').map((r) => r.date)),
@@ -49,7 +64,12 @@ export const scheduleRows = (db: Db, marketId: number): ScheduleRow[] =>
   );
 
 export const isDayClosed = (db: Db, marketId: number, date: string): boolean =>
-  !!get(db, `SELECT id FROM periods WHERE market_id = ? AND kind = 'day' AND key = ?`, marketId, date);
+  !!get(
+    db,
+    `SELECT id FROM periods WHERE market_id = ? AND kind = 'day' AND key = ?`,
+    marketId,
+    date,
+  );
 
 export interface StallRow {
   id: number;
@@ -79,7 +99,11 @@ const STALL_SQL = `
 const toStall = (r: RawStall): StallRow => ({ ...r, hasPhone: r.hasPhone === 1 });
 
 export const stallsOf = (db: Db, marketId: number): StallRow[] =>
-  all<RawStall>(db, `${STALL_SQL} WHERE s.market_id = ? ORDER BY sec.code, CAST(substr(s.no, 2) AS INTEGER)`, marketId).map(toStall);
+  all<RawStall>(
+    db,
+    `${STALL_SQL} WHERE s.market_id = ? ORDER BY sec.code, CAST(substr(s.no, 2) AS INTEGER)`,
+    marketId,
+  ).map(toStall);
 
 export function getStall(db: Db, id: number): StallRow {
   const r = get<RawStall>(db, `${STALL_SQL} WHERE s.id = ?`, id);
@@ -88,7 +112,12 @@ export function getStall(db: Db, id: number): StallRow {
 }
 
 export function stallByNo(db: Db, marketId: number, no: string): StallRow | undefined {
-  const r = get<RawStall>(db, `${STALL_SQL} WHERE s.market_id = ? AND s.no = ?`, marketId, no.toUpperCase());
+  const r = get<RawStall>(
+    db,
+    `${STALL_SQL} WHERE s.market_id = ? AND s.no = ?`,
+    marketId,
+    no.toUpperCase(),
+  );
   return r ? toStall(r) : undefined;
 }
 
@@ -190,11 +219,23 @@ export function loadFacts(db: Db, market: MarketRow, from: string, to: string): 
     });
   }
   const inflight = new Set(
-    all<{ stall_id: number }>(db, `SELECT stall_id FROM payment_requests WHERE market_id = ? AND status IN ('creating','pending')`, market.id).map(
-      (r) => r.stall_id,
-    ),
+    all<{ stall_id: number }>(
+      db,
+      `SELECT stall_id FROM payment_requests WHERE market_id = ? AND status IN ('creating','pending')`,
+      market.id,
+    ).map((r) => r.stall_id),
   );
-  return { market, cal: calendarFor(db, market), schedules: scheduleRows(db, market.id), stalls, status, exemptions, waivers, coverage, inflight };
+  return {
+    market,
+    cal: calendarFor(db, market),
+    schedules: scheduleRows(db, market.id),
+    stalls,
+    status,
+    exemptions,
+    waivers,
+    coverage,
+    inflight,
+  };
 }
 
 /** Active unless the latest status change on or before the date says otherwise. A stall with no log is active. */
@@ -205,11 +246,18 @@ export function activeOn(facts: Facts, stallId: number, date: string): boolean {
 }
 
 export function exemptionOn(facts: Facts, stallId: number, date: string): string | null {
-  return (facts.exemptions.get(stallId) ?? []).find((e) => e.from <= date && date <= e.to)?.reason ?? null;
+  return (
+    (facts.exemptions.get(stallId) ?? []).find((e) => e.from <= date && date <= e.to)?.reason ??
+    null
+  );
 }
 
 export function waiverOn(facts: Facts, sectionId: number, date: string): string | null {
-  return facts.waivers.find((w) => w.date === date && (w.sectionId === null || w.sectionId === sectionId))?.reason ?? null;
+  return (
+    facts.waivers.find(
+      (w) => w.date === date && (w.sectionId === null || w.sectionId === sectionId),
+    )?.reason ?? null
+  );
 }
 
 export function dailyFee(facts: Facts, stall: StallRow, date: string): number {

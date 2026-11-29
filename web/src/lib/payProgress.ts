@@ -36,19 +36,49 @@ export function progressPanel(o: ProgressOptions): HTMLElement {
   let attempt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let paidSignalled = false;
-  const panel = h('div', { class: 'progress', role: 'group', 'aria-label': 'Payment progress', tabindex: '-1' });
+  const panel = h('div', {
+    class: 'progress',
+    role: 'group',
+    'aria-label': 'Payment progress',
+    tabindex: '-1',
+  });
 
   const draw = (changed: boolean): void => {
-    const paid = view.status === 'succeeded' && (view.receipt !== null || view.heldForReview || view.isTest);
+    const paid =
+      view.status === 'succeeded' && (view.receipt !== null || view.heldForReview || view.isTest);
     const bad = ['failed', 'cancelled', 'timed_out', 'abandoned'].includes(view.status);
     const review = view.status === 'needs_review' || view.heldForReview;
-    const title = review ? P.needsPerson : paid ? P.paid : bad ? P.failed : view.status === 'creating' ? P.sending : P.confirming;
+    const title = review
+      ? P.needsPerson
+      : paid
+        ? P.paid
+        : bad
+          ? P.failed
+          : view.status === 'creating'
+            ? P.sending
+            : P.confirming;
     const waiting = !paid && !bad && !review;
     replace(
       panel,
-      h('h3', null, waiting ? h('span', { class: 'pulse', 'aria-hidden': 'true' }) : null, waiting ? ' ' : '', title),
-      h('p', null, paid && view.receipt && !view.heldForReview ? P.paidLine(formatKes(view.chargedKes), view.receipt.receiptNo) : view.message),
-      h('p', { class: 'hint' }, `${P.reference}: ${view.id} · ${PROVIDER_LABEL[view.provider]} · ${formatKes(view.chargedKes)}${view.phoneMasked ? ` · ${view.phoneMasked}` : ''}`),
+      h(
+        'h3',
+        null,
+        waiting ? h('span', { class: 'pulse', 'aria-hidden': 'true' }) : null,
+        waiting ? ' ' : '',
+        title,
+      ),
+      h(
+        'p',
+        null,
+        paid && view.receipt && !view.heldForReview
+          ? P.paidLine(formatKes(view.chargedKes), view.receipt.receiptNo)
+          : view.message,
+      ),
+      h(
+        'p',
+        { class: 'hint' },
+        `${P.reference}: ${view.id} · ${PROVIDER_LABEL[view.provider]} · ${formatKes(view.chargedKes)}${view.phoneMasked ? ` · ${view.phoneMasked}` : ''}`,
+      ),
       view.receipt && !view.heldForReview ? receiptSheet(view.receipt) : null,
       view.receipt && !view.heldForReview ? h('p', { class: 'hint' }, P.keepCode) : null,
       o.actions ? h('div', { class: 'cluster no-print' }, ...o.actions(view)) : null,
@@ -65,7 +95,8 @@ export function progressPanel(o: ProgressOptions): HTMLElement {
     }
   };
 
-  const settled = () => ['succeeded', 'failed', 'cancelled', 'needs_review', 'creating'].includes(view.status);
+  const settled = () =>
+    ['succeeded', 'failed', 'cancelled', 'needs_review', 'creating'].includes(view.status);
   const tick = async (): Promise<void> => {
     if (!document.contains(panel)) return;
     if (document.hidden) {
@@ -82,16 +113,21 @@ export function progressPanel(o: ProgressOptions): HTMLElement {
       if (wait > 0) await new Promise((r) => setTimeout(r, wait * 1000));
     }
     // A timed-out or cancelled prompt is watched a little longer: a late success is held for a person, never counted as paid.
-    const lateWatch = (view.status === 'timed_out' || view.status === 'abandoned') && Date.now() < view.expiresAt + LATE_WATCH_MS;
-    if (!lateWatch && (settled() || view.status === 'timed_out' || view.status === 'abandoned')) return;
+    const lateWatch =
+      (view.status === 'timed_out' || view.status === 'abandoned') &&
+      Date.now() < view.expiresAt + LATE_WATCH_MS;
+    if (!lateWatch && (settled() || view.status === 'timed_out' || view.status === 'abandoned'))
+      return;
     attempt += 1;
     timer = setTimeout(() => void tick(), BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]);
   };
 
   draw(false);
-  if (!settled() || view.status === 'timed_out' || view.status === 'abandoned') timer = setTimeout(() => void tick(), 1_200);
+  if (!settled() || view.status === 'timed_out' || view.status === 'abandoned')
+    timer = setTimeout(() => void tick(), 1_200);
   window.addEventListener('hashchange', () => timer && clearTimeout(timer), { once: true });
   return panel;
 }
 
-export const failureNotice = (err: unknown): HTMLElement => notice('bad', P.failed, err instanceof Error ? err.message : String(err));
+export const failureNotice = (err: unknown): HTMLElement =>
+  notice('bad', P.failed, err instanceof Error ? err.message : String(err));
