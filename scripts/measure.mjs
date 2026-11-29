@@ -113,7 +113,9 @@ for (const [name, prof] of Object.entries(PROFILES)) {
   }));
   // The engine loads when a screen needs data.
   const tEngine = Date.now();
-  await page.getByRole('link', { name: 'Staff sign in' }).first().click();
+  await page.evaluate(() => {
+    window.location.hash = '#/pay';
+  });
   await page.waitForFunction(() => performance.getEntriesByName('ush:data-ready').length > 0, null, { timeout: 180000 });
   const engineReady = Date.now() - tEngine;
   const marks = await page.evaluate(() =>
@@ -122,6 +124,9 @@ for (const [name, prof] of Object.entries(PROFILES)) {
   const transfer = await page.evaluate(() =>
     performance.getEntriesByType('resource').reduce((s, r) => s + (r.encodedBodySize || 0), 0),
   );
+  await page.evaluate(() => {
+    window.location.hash = '#/signin';
+  });
   const tSign = Date.now();
   await page.getByLabel('Username').fill('zawadi');
   await page.getByLabel('PIN').fill('246810');

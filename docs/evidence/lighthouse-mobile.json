@@ -1,0 +1,26 @@
+{
+  "measuredAt": "2026-11-29T19:51:57.496Z",
+  "url": "http://localhost:4413/ (the landing page: it needs no sign-in and does not load the database engine)",
+  "lighthouseVersion": "13.6.0",
+  "scores": {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+  },
+  "audits": {
+    "first-contentful-paint": "0.8 s",
+    "largest-contentful-paint": "0.8 s",
+    "cumulative-layout-shift": "0",
+    "total-blocking-time": "0 ms",
+    "interactive": "0.8 s",
+    "speed-index": "0.9 s",
+    "total-byte-weight": "Total size was 44 KiB"
+  },
+  "notFullScore": [
+    "unused-javascript: 0.5",
+    "bf-cache: 0",
+    "network-dependency-tree-insight: 0",
+    "render-blocking-insight: 0"
+  ]
+}
