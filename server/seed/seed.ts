@@ -14,6 +14,7 @@ import { calendarFor, getMarket, stallsOf } from '../domain/register.ts';
 import { acknowledgeRound, ensureRound } from '../domain/rounds.ts';
 import { addExemption, addMarket, addSchedule, addSection, addStall, addWaiver } from '../domain/setup.ts';
 import { createSimulator } from '../gateway/simulator.ts';
+import { DEMO_ACCOUNTS, DEMO_PIN } from '../../shared/demo.ts';
 
 /**
  * Synthetic data for the demo and the tests. Every name, number and amount is invented, and the fee rates are
@@ -22,7 +23,7 @@ import { createSimulator } from '../gateway/simulator.ts';
  * closed day was made by the same rules as a live one. The data is dated relative to `now`, so the weeks and the
  * month on the dashboard are filled whatever day the demo is opened.
  */
-export const DEMO_PIN = '246810';
+export { DEMO_ACCOUNTS, DEMO_PIN };
 export const HISTORY_DAYS = 21;
 
 export interface SeedOptions {
@@ -33,13 +34,6 @@ export interface SeedOptions {
   yieldToMain?: () => Promise<void>;
 }
 
-export const DEMO_ACCOUNTS = [
-  { username: 'neema', label: 'Collector: Neema', note: 'Soko Kuu, sections A and B: the round, prompts and cash' },
-  { username: 'juma', label: 'Collector: Juma', note: 'Soko Kuu, section C: a second collector in the same market' },
-  { username: 'zawadi', label: 'Supervisor: Zawadi', note: 'Three markets: dashboard, banking, closing the day' },
-  { username: 'baraka', label: 'Revenue officer: Baraka', note: 'Exceptions, refunds, waivers, set-up' },
-  { username: 'imani', label: 'Finance auditor: Imani', note: 'Read-only: dashboard, audit log, books check' },
-] as const;
 
 const FIRST_NAMES = [
   'Amina', 'Baraka', 'Chao', 'Dalila', 'Eliud', 'Faraja', 'Gathoni', 'Halima', 'Idi', 'Jelimo', 'Kamau', 'Lulu',
