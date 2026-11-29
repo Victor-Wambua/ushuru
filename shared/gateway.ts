@@ -72,7 +72,7 @@ export function reviewAdvice(flags: string[]): { why: string; steps: string[] } 
       why: 'M-Pesa reported success after the gateway had stopped waiting, so nothing was recorded.',
       steps: [
         check,
-        'If the money is there, apply it to the right plan from the exceptions queue.',
+        'If the money is there, apply it to the right stall from the exceptions queue.',
         'If it is not, dismiss the item and say why.',
       ],
     };
@@ -89,7 +89,7 @@ export function reviewAdvice(flags: string[]): { why: string; steps: string[] } 
       why: 'The success did not match the amount or reference that was requested.',
       steps: [
         check,
-        'Apply it only if the amount is right for this customer; otherwise dismiss it with a note.',
+        'Apply it only if the amount is right for this stall; otherwise dismiss it with a note.',
       ],
     };
   return {
