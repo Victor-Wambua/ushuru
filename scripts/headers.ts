@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { createApp } from '../server/app.ts';
 import { DEFAULT_CONFIG } from '../server/config.ts';
 import { openNodeDb } from '../server/db/nodeSqlite.ts';
+import { deriveKeys } from '../server/domain/keys.ts';
 
-const app = createApp({ db: openNodeDb(), config: { ...DEFAULT_CONFIG, phoneHashKey: 'x' } });
+const config = { ...DEFAULT_CONFIG, secret: 'header-dump-not-a-real-secret' };
+const app = createApp({ db: openNodeDb(), config, keys: await deriveKeys(config) });
 const res = await app.request('http://ushuru.test/api/health', { headers: { host: 'ushuru.test' } });
 console.log(`HTTP ${res.status} GET /api/health (server code, as a deployment would send it)`);
 for (const [k, v] of [...res.headers.entries()].sort()) console.log(`${k}: ${v}`);
