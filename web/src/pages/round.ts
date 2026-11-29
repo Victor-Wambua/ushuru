@@ -149,7 +149,8 @@ export async function roundPage(): Promise<RenderResult> {
           'data-state': state,
           'aria-haspopup': 'dialog',
           disabled: !open,
-          'aria-label': `Stall ${s.no}, ${s.trader ?? 'no trader'}, ${s.typeLabel}, ${label}, ${fee}`,
+          // The accessible name is the visible text, in the same order, so what is read matches what is seen.
+          'aria-label': `${s.no} ${s.trader ?? '—'} ${s.typeLabel} ${label} ${fee}`,
           onclick: () =>
             void openStallSheet({
               stallId: s.id,

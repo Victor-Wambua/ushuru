@@ -19,7 +19,7 @@ test('a trader name that looks like markup is shown as text and never runs', asy
   await freshDemo(page);
   await signInAs(page, 'baraka');
   await page.goto('/#/setup');
-  await page.getByText(/Register a stall/).click();
+  await page.locator('summary', { hasText: 'Register a stall' }).click();
   const form = page.getByRole('form', { name: 'Register a stall' });
   await form.getByLabel('Stall number').fill('A99');
   await form.getByLabel('Trader’s first name').fill('<img src=x onerror="window.__xss=1">');

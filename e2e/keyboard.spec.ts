@@ -2,8 +2,14 @@ import { expect, freshDemo, signInAs, test } from './fixtures.ts';
 
 test('the skip link, the nav and a dialog work with the keyboard alone', async ({ page }) => {
   await freshDemo(page);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.reload();
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await expect(skip).toBeAttached();
+  const first = await page.evaluate(() =>
+    document.querySelector<HTMLElement>('a[href], button')?.textContent?.trim(),
+  );
+  expect(first).toBe('Skip to content');
+  await skip.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
 

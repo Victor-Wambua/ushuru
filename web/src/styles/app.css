@@ -929,7 +929,12 @@ th a {
 }
 .cols {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s5);
+}
+.cols > *,
+.stack > * {
+  min-width: 0;
 }
 @media (min-width: 48rem) {
   .cols {
@@ -984,10 +989,13 @@ th a {
 }
 .figure-value {
   font-family: var(--font-display);
-  font-size: var(--step-3);
+  font-size: clamp(1.25rem, 3.2vw, 2rem);
   font-weight: 600;
   line-height: 1.15;
   max-width: none;
+}
+.figures > * {
+  min-width: 0;
 }
 @media (max-width: 24rem) {
   .figure-value {
@@ -1047,18 +1055,15 @@ th a {
 /* the collector's round: big rows for a thumb, in direct sunlight */
 .strip {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   margin: 0;
   border-top: 2px solid var(--ink);
   border-bottom: var(--rule-w) solid var(--rule-strong);
 }
 .strip > div {
+  min-width: 0;
   padding: var(--s2) var(--s3);
   border-bottom: var(--rule-w) solid var(--rule);
-}
-.strip > div:nth-child(odd) {
-  padding-left: 0;
-  border-right: var(--rule-w) solid var(--rule);
 }
 .strip dt {
   color: var(--ink-2);
@@ -1070,25 +1075,9 @@ th a {
   font-size: var(--step-1);
   font-weight: 700;
 }
-@media (min-width: 30rem) {
+@media (min-width: 48rem) {
   .strip dd {
     font-size: var(--step-2);
-  }
-}
-@media (min-width: 48rem) {
-  .strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .strip > div,
-  .strip > div:nth-child(odd) {
-    border-bottom: 0;
-    padding-left: var(--s4);
-  }
-  .strip > div:first-child {
-    padding-left: 0;
-  }
-  .strip > div:not(:last-child) {
-    border-right: var(--rule-w) solid var(--rule);
   }
 }
 .section {

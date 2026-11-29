@@ -24,12 +24,16 @@ test('no horizontal scroll, and no figure breaks across lines, at any width in t
             '.nowrap, .num, .figure-value, .strip dd, .stall-fee, .heat',
           )) {
             if (!el.offsetParent) continue;
-            const lh =
-              parseFloat(getComputedStyle(el).lineHeight) ||
-              parseFloat(getComputedStyle(el).fontSize) * 1.3;
-            const rects = el.getClientRects();
-            if (rects.length > 1 || el.getBoundingClientRect().height > lh * 1.6)
-              out.push(`figure wraps: "${el.textContent?.trim().slice(0, 30)}"`);
+            // Count the distinct lines the element's own text occupies: more than one means a figure was split.
+            const tops = new Set<number>();
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(n);
+              for (const rect of range.getClientRects())
+                if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+            }
+            if (tops.size > 1) out.push(`figure wraps: "${el.textContent?.trim().slice(0, 30)}"`);
           }
           return out;
         });
