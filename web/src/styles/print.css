@@ -1,0 +1,82 @@
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  :root {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #fff;
+    --ink: #000;
+    --ink-2: #222;
+    --rule: #999;
+    --rule-strong: #000;
+    --accent: #000;
+  }
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+  .demo-bar,
+  .top .who,
+  .nav,
+  .foot,
+  .no-print,
+  .skip,
+  .live,
+  .sw-update,
+  .tabs {
+    display: none !important;
+  }
+  .frame {
+    display: block;
+  }
+  main {
+    padding: 0;
+    max-width: none;
+  }
+  .panel {
+    border: 0;
+    padding: 0;
+  }
+  a {
+    color: #000;
+    text-decoration: none;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+  table.is-cards,
+  table.is-cards tbody,
+  table.is-cards tr,
+  table.is-cards td {
+    display: revert;
+  }
+  table.is-cards thead {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+  table.is-cards td::before {
+    content: none;
+  }
+  table.is-cards tr {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .status::before {
+    display: none;
+  }
+}
+.print-only {
+  display: none;
+}
