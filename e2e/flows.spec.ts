@@ -40,6 +40,8 @@ test.describe('core flows (the guided path)', () => {
     expect(
       ((await page.getByTestId('receipt-code').first().textContent()) as string).trim(),
     ).toMatch(/^SKU-\d{6}-[0-9A-Z]{8}$/);
+    // Rule: after Paid, the figures behind the sheet already show the new payment.
+    await expect(page.locator('.strip dd').nth(1)).not.toHaveText(mpesaBefore ?? '');
     await closeSheet(page);
     await page.getByRole('button', { name: /^All stalls/ }).click();
     await expect(page.locator(`button.stall[data-stall="${prompted}"]`)).toHaveAttribute(
