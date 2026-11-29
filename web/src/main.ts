@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     wrap(async (q, params) => (allowed(p) ? await fn(q, params) : denied()), title);
 
   route('/', wrap(() => homePage(), S.home.title, false));
-  route('/signin', wrap(() => signInPage(demo, () => void begin(), signedOutReason, ensure()), S.signin.title, false));
+  route('/signin', wrap(() => signInPage(demo, () => void begin(), signedOutReason, ensure), S.signin.title, false));
   route('/pay', wrap((q) => payPage(q), S.pay.title));
   route('/verify', wrap(() => verifyEntryPage(), S.verify.title, false));
   route('/verify/:code', wrap((_q, p) => verifyResultPage(p.code ?? ''), S.verify.title));
