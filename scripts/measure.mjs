@@ -116,10 +116,16 @@ for (const [name, prof] of Object.entries(PROFILES)) {
   await page.evaluate(() => {
     window.location.hash = '#/pay';
   });
-  await page.waitForFunction(() => performance.getEntriesByName('ush:data-ready').length > 0, null, { timeout: 180000 });
+  await page.waitForFunction(
+    () => performance.getEntriesByName('ush:data-ready').length > 0,
+    null,
+    { timeout: 180000 },
+  );
   const engineReady = Date.now() - tEngine;
   const marks = await page.evaluate(() =>
-    Object.fromEntries(performance.getEntriesByType('mark').map((m) => [m.name, Math.round(m.startTime)])),
+    Object.fromEntries(
+      performance.getEntriesByType('mark').map((m) => [m.name, Math.round(m.startTime)]),
+    ),
   );
   const transfer = await page.evaluate(() =>
     performance.getEntriesByType('resource').reduce((s, r) => s + (r.encodedBodySize || 0), 0),
@@ -143,7 +149,9 @@ for (const [name, prof] of Object.entries(PROFILES)) {
   ]) {
     const t = Date.now();
     await page.getByRole('link', { name, exact: true }).first().click();
-    await page.getByRole('heading', { name: new RegExp(heading), level: 1 }).waitFor({ timeout: 60000 });
+    await page
+      .getByRole('heading', { name: new RegExp(heading), level: 1 })
+      .waitFor({ timeout: 60000 });
     nav.push(Date.now() - t);
   }
   await page.waitForTimeout(500);

@@ -27,7 +27,9 @@ for (const size of [192, 512]) {
 // A real QR code (the same encoder the app uses) for a sample code that is not a real receipt.
 const qr = encode('SKU-000412-7QH4K9XD', { ecc: 'M', border: 1 }).data;
 const qrSvg = `<svg width="120" height="120" viewBox="0 0 ${qr.length} ${qr.length}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/>${qr
-  .map((row, y) => row.map((on, x) => (on ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join(''))
+  .map((row, y) =>
+    row.map((on, x) => (on ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join(''),
+  )
   .join('')}</svg>`;
 
 const social = `<!doctype html><html><body style="margin:0;width:1280px;height:640px;background:#f6f2e9;font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;color:#1a1814;position:relative;overflow:hidden">

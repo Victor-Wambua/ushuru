@@ -27,7 +27,7 @@ export function roundDiv(n: number, d: number): number {
 export function parseKes(input: string): number | null {
   const cleaned = input
     .trim()
-    .replace(/^(kes|ksh|ksh\.|kshs)\s*/i, '')
+    .replace(/^(kshs|kes|ksh)\.?\s*/i, '')
     .replace(/[,\s]/g, '');
   if (!/^\d{1,9}$/.test(cleaned)) return null;
   const n = Number(cleaned);

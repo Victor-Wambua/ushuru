@@ -43,6 +43,8 @@ async function web() {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    // The test reads many different response shapes; the server's own types are checked elsewhere.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const json = (await res.json().catch(() => ({}))) as { data?: any; error?: { code: string } };
     return { status: res.status, data: json.data, error: json.error };
   };
