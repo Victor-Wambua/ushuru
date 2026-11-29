@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG } from '../server/config.ts';
 import { openNodeDb } from '../server/db/nodeSqlite.ts';
 import { deriveKeys } from '../server/domain/keys.ts';
 
-const config = { ...DEFAULT_CONFIG, secret: 'header-dump-not-a-real-secret' };
+const config = { ...DEFAULT_CONFIG, secret: crypto.randomUUID() };
 const app = createApp({ db: openNodeDb(), config, keys: await deriveKeys(config) });
 const res = await app.request('http://ushuru.test/api/health', {
   headers: { host: 'ushuru.test' },
