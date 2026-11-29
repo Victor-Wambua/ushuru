@@ -79,7 +79,7 @@ export function makeApiFetch({
     const captured = (response as Response & { captured?: string[] }).captured ?? [];
     const fromHeaders = response.headers.getSetCookie?.() ?? [];
     jar.store(captured.length ? captured : fromHeaders);
-    if (request.method !== 'GET' || url.pathname.startsWith('/api/pay/requests/'))
+    if (request.method !== 'GET' || url.pathname.startsWith('/api/pay/requests/') || url.pathname.startsWith('/api/public/pay/'))
       await onWrite?.(url.pathname, request.method);
     return response;
   };

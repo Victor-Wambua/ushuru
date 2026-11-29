@@ -12,6 +12,22 @@ export class ApiError extends Error {
 }
 
 let csrf = '';
+
+/**
+ * A random id for this browser, sent with public requests so the pay and verify pages can limit one device. A
+ * deployment would limit by the connecting address instead; this is only the demo's stand-in.
+ */
+const clientId = (): string => {
+  try {
+    const have = localStorage.getItem('ushuru:client');
+    if (have) return have;
+    const fresh = crypto.randomUUID();
+    localStorage.setItem('ushuru:client', fresh);
+    return fresh;
+  } catch {
+    return 'anonymous';
+  }
+};
 let onSessionEnded: (reason: 'locked' | 'signed_out') => void = () => undefined;
 
 export const setCsrf = (token: string): void => {
@@ -21,7 +37,7 @@ export const onSessionEnd = (fn: (reason: 'locked' | 'signed_out') => void): voi
   onSessionEnded = fn;
 };
 
-export const newKey = (): string => `ushuru-${crypto.randomUUID()}`;
+export const newKey = (): string => `ush-${crypto.randomUUID()}`;
 
 interface Envelope<T> {
   data?: T;
@@ -35,6 +51,7 @@ async function request<T>(method: string, path: string, body?: unknown, key?: st
       method,
       headers: {
         Accept: 'application/json',
+        'X-Client-Id': clientId(),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(method !== 'GET' && csrf ? { 'X-CSRF-Token': csrf } : {}),
         ...(key ? { 'Idempotency-Key': key } : {}),

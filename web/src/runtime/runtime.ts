@@ -1,7 +1,8 @@
 /**
- * Boots the demo: SQLite (WebAssembly) -> the repo's own schema, seed and Hono app -> a fetch handler
- * for /api/*. Which database file is used, where it is kept and how a request reaches the app are the
- * only things that differ from a Node deployment; the server and domain code are the same files.
+ * Boots the demo: SQLite (WebAssembly) -> the repo's own schema, seed and Hono app -> a fetch handler for /api/*.
+ * Which database file is used, where it is kept and how a request reaches the app are the only things that differ
+ * from a Node deployment; the server and domain code are the same files. This module is loaded on demand, so the
+ * landing page does not download the database engine.
  */
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
@@ -10,47 +11,23 @@ import { DEFAULT_CONFIG, type Config } from '../../../server/config.ts';
 import { get, run } from '../../../server/db/core.ts';
 import { SCHEMA_VERSION } from '../../../server/db/schema.ts';
 import { openSqlJsDb, type SqlJsDb } from '../../../server/db/sqljs.ts';
-import { createDemoClock } from '../../../server/domain/clock.ts';
+import { deriveKeys } from '../../../server/domain/keys.ts';
 import { createHttpGateway } from '../../../server/gateway/client.ts';
 import { createSimulator, type SimulatorState } from '../../../server/gateway/simulator.ts';
 import type { Gateways } from '../../../server/domain/payRequests.ts';
 import { randomHex } from '../../../server/lib/crypto.ts';
 import { DEMO_PIN_HASH } from '../../../server/seed/demoPinHash.ts';
-import { DEMO_PIN, seedDemo } from '../../../server/seed/seed.ts';
+import { seedDemo } from '../../../server/seed/seed.ts';
+import { DEMO_PIN } from '../../../shared/demo.ts';
 import { nairobiDate } from '../../../shared/time.ts';
+import type { Demo } from '../demoHandle.ts';
 import { CookieJar } from './cookies.ts';
 import { GATEWAY_KEY, GATEWAY_URL, SANDBOX_URL } from './gatewayConfig.ts';
 import { clearSnapshot, loadSnapshot, saveSnapshot } from './storage.ts';
 import { installResponseCookieCapture, makeApiFetch } from './transport.ts';
 
 const SIM_KEY = 'ushuru-demo:simulator';
-/** The demo's sign-in PIN is shown on the sign-in page: these accounts and this data are invented. */
-export const DEMO_ACCOUNTS = [
-  {
-    username: 'owner',
-    label: 'Owner',
-    note: 'Everything: set-up, approvals, defaults, dashboard, demo clock',
-  },
-  {
-    username: 'attendant',
-    label: 'Attendant',
-    note: 'The counter: customers, new plans, deposits, requests',
-  },
-  { username: 'viewer', label: 'Viewer', note: 'Read-only: dashboard, plans, records' },
-  {
-    username: 'amina',
-    label: 'Customer (Amina)',
-    note: 'Her own plans: schedule, pay by prompt, receipts',
-  },
-] as const;
-
-export interface Demo {
-  /** Whether the demo is being written to IndexedDB (false when the browser blocks storage). */
-  persistence: () => 'saved' | 'memory';
-  seededOn: string;
-  reset: () => Promise<void>;
-  pin: string;
-}
+export const SESSION_KEY = 'ushuru-demo:session';
 
 function loadSimState(): SimulatorState | undefined {
   try {
@@ -71,42 +48,35 @@ export async function startDemo(): Promise<Demo> {
   const reuse = !!stored && stored.schema === SCHEMA_VERSION;
   let db: SqlJsDb;
   let seededOn = nairobiDate(Date.now());
-  let phoneKey: string;
+  let secret: string;
   try {
     if (!reuse || !stored) throw new Error('seed');
     db = openSqlJsDb(SQL, stored.bytes);
     seededOn = stored.seededOn;
-    phoneKey =
-      get<{ value: string }>(db, `SELECT value FROM settings WHERE key = 'phone_hash_key'`)
-        ?.value ?? '';
-    if (!phoneKey) throw new Error('seed');
+    secret = get<{ value: string }>(db, `SELECT value FROM settings WHERE key = 'demo_secret'`)?.value ?? '';
+    if (!secret) throw new Error('seed');
   } catch {
     db = openSqlJsDb(SQL);
-    phoneKey = randomHex(24);
+    // A fresh random secret for this browser's demo. A real deployment keeps its secret in the host's secrets.
+    secret = randomHex(24);
     const now = Date.now();
     await seedDemo(db, {
       now,
-      config: { ...DEFAULT_CONFIG, phoneHashKey: phoneKey },
+      config: { ...DEFAULT_CONFIG, secret },
       pinHash: DEMO_PIN_HASH,
       yieldToMain: () => new Promise((resolve) => setTimeout(resolve, 0)),
     });
     seededOn = nairobiDate(now);
-    run(db, `INSERT INTO settings (key, value) VALUES ('phone_hash_key', ?)`, phoneKey);
+    run(db, `INSERT INTO settings (key, value) VALUES ('demo_secret', ?)`, secret);
   }
 
   performance.mark('ush:data-ready');
-  const config: Config = {
-    ...DEFAULT_CONFIG,
-    phoneHashKey: phoneKey,
-    idleTimeoutMs: 20 * 60_000,
-    allowScenarios: true,
-    demo: true,
-  };
-  const clock = createDemoClock(db, Date.now);
+  const config: Config = { ...DEFAULT_CONFIG, secret, idleTimeoutMs: 20 * 60_000, allowScenarios: true, demo: true };
+  const keys = await deriveKeys(config);
 
   // The in-browser simulator keeps its payments in localStorage so a reload mid-payment can resume.
   const sim = createSimulator({
-    now: clock.now,
+    now: Date.now,
     ...(loadSimState() ? { state: loadSimState() as SimulatorState } : {}),
     onChange: (state) => {
       try {
@@ -121,15 +91,8 @@ export async function startDemo(): Promise<Demo> {
     gateway: createHttpGateway({ baseUrl: GATEWAY_URL, key: GATEWAY_KEY }),
     sandbox: createHttpGateway({ baseUrl: SANDBOX_URL, key: GATEWAY_KEY }),
   };
-  const app = createApp({
-    db,
-    config,
-    now: clock.now,
-    sessionNow: Date.now,
-    gateways,
-    demoClock: clock,
-  });
-  const jar = new CookieJar(Date.now, 'ushuru-demo:session');
+  const app = createApp({ db, config, keys, now: Date.now, gateways });
+  const jar = new CookieJar(Date.now, SESSION_KEY);
 
   let saved = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -167,7 +130,6 @@ export async function startDemo(): Promise<Demo> {
 
   return {
     persistence: () => (saved ? 'saved' : 'memory'),
-    seededOn,
     pin: DEMO_PIN,
     reset: async () => {
       if (timer) clearTimeout(timer);
@@ -176,6 +138,7 @@ export async function startDemo(): Promise<Demo> {
       await clearSnapshot();
       try {
         localStorage.removeItem(SIM_KEY);
+        for (const k of Object.keys(localStorage)) if (k.startsWith('ushuru-outbox') || k.startsWith('ushuru-hold')) localStorage.removeItem(k);
         sessionStorage.clear();
       } catch {
         /* ignore */

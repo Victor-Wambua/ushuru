@@ -1,10 +1,9 @@
-import { BUCKET_LABEL, BUCKETS, type Bucket } from '../../../shared/risk.ts';
 import { parseKes } from '../../../shared/money.ts';
 import { isDate, isPeriod } from '../../../shared/time.ts';
 import { ApiError, keyFor } from './api.ts';
 import { announce } from './announce.ts';
 import { h, nextId, type Child } from './dom.ts';
-import { formatAmount, formatKes, plural } from './format.ts';
+import { formatAmount, formatKes } from './format.ts';
 import { S } from '../strings.ts';
 
 // ---- small pieces -----------------------------------------------------------------------------------
@@ -200,89 +199,6 @@ export function dataTable<T>(opts: {
 
 export const money = (n: number): HTMLElement => h('span', { class: 'nowrap' }, formatKes(n));
 
-// ---- instalment ladder and risk bars ------------------------------------------------------------------
-
-export type LadderState = 'paid' | 'late' | 'due' | 'upcoming';
-const LADDER_WORD: Record<LadderState, string> = {
-  paid: 'paid',
-  late: 'late',
-  due: 'due today',
-  upcoming: 'not yet due',
-};
-
-/**
- * The plan at a glance: one square per payment (the deposit first). Every square has its number and a
- * word for its state, and the state also changes its shape, so colour is never the only signal.
- */
-export function ladder(
-  steps: { seq: number; state: LadderState; partial: boolean }[],
-  label = 'Payments on this plan',
-): HTMLElement {
-  return h(
-    'ol',
-    { class: 'ladder', 'aria-label': label },
-    ...steps.map((s) =>
-      h(
-        'li',
-        { class: `ladder-step ladder-step--${s.state}${s.partial ? ' is-partial' : ''}` },
-        h(
-          'span',
-          { class: 'ladder-num', 'aria-hidden': 'true' },
-          s.seq === 0 ? 'D' : String(s.seq),
-        ),
-        h(
-          'span',
-          { class: 'sr-only' },
-          `${s.seq === 0 ? 'Deposit' : `Instalment ${s.seq}`}: ${LADDER_WORD[s.state]}${s.partial ? ', part paid' : ''}`,
-        ),
-      ),
-    ),
-  );
-}
-
-const RISK_CLASS: Record<Bucket, string> = { '1-7': 'r-1', '8-30': 'r-2', '30+': 'r-3' };
-
-/** The three late buckets as a bar and a table-like legend: each has its words, plans, amount and percent. */
-export function riskBars(
-  buckets: Record<Bucket, { plans: number; outstandingKes: number; percent: number }>,
-  totalKes: number,
-): HTMLElement {
-  return h(
-    'div',
-    { class: 'risk', role: 'group', 'aria-label': 'Portfolio at risk, by how late' },
-    h(
-      'div',
-      { class: 'risk-bar', 'aria-hidden': 'true' },
-      ...BUCKETS.map((b) => {
-        const span = h('span', { class: RISK_CLASS[b] });
-        span.style.setProperty(
-          '--w',
-          String(totalKes > 0 ? buckets[b].outstandingKes / totalKes : 0),
-        );
-        return span;
-      }),
-    ),
-    h(
-      'ul',
-      { class: 'risk-legend' },
-      ...BUCKETS.map((b) =>
-        h(
-          'li',
-          null,
-          h('span', { class: `swatch ${RISK_CLASS[b]}`, 'aria-hidden': 'true' }),
-          h('span', null, BUCKET_LABEL[b]),
-          h('span', { class: 'num' }, formatKes(buckets[b].outstandingKes)),
-          h(
-            'span',
-            { class: 'num muted' },
-            `${plural(buckets[b].plans, 'plan')}, ${buckets[b].percent}%`,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 // ---- dialog ----------------------------------------------------------------------------------------------
 
 /** A native <dialog>: focus is trapped, Escape closes, focus returns to what opened it. */
@@ -291,11 +207,10 @@ export function openDialog(
   build: (close: () => void) => Child[],
 ): HTMLDialogElement {
   const opener = document.activeElement as HTMLElement | null;
-  const dlg = h('dialog', { 'aria-labelledby': 'dlg-title' });
+  const titleId = nextId('dlg-title');
+  const dlg = h('dialog', { 'aria-labelledby': titleId });
   const close = () => dlg.close();
-  dlg.append(
-    h('div', { class: 'dialog-body' }, h('h2', { id: 'dlg-title' }, title), ...build(close)),
-  );
+  dlg.append(h('div', { class: 'dialog-body' }, h('h2', { id: titleId }, title), ...build(close)));
   dlg.addEventListener('close', () => {
     dlg.remove();
     opener?.focus?.();
