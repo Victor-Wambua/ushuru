@@ -103,9 +103,12 @@ export async function startDemo(): Promise<Demo> {
   const jar = new CookieJar(Date.now, SESSION_KEY);
 
   let saved = true;
+  /** Set by Reset: nothing may write the database back while the page is being thrown away. */
+  let resetting = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const persist = async () => {
     timer = undefined;
+    if (resetting) return;
     if (db.isTransaction) return schedule();
     saved = await saveSnapshot({ bytes: db.export(), schema: SCHEMA_VERSION, seededOn });
   };
@@ -140,6 +143,7 @@ export async function startDemo(): Promise<Demo> {
     persistence: () => (saved ? 'saved' : 'memory'),
     pin: DEMO_PIN,
     reset: async () => {
+      resetting = true;
       if (timer) clearTimeout(timer);
       timer = undefined;
       removeEventListener('pagehide', flush);
