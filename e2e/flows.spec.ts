@@ -118,6 +118,31 @@ test.describe('core flows (the guided path)', () => {
     await expect(visitor.getByRole('radio', { name: /Daily fee/ })).toBeDisabled();
   });
 
+  test('the example under the stall box names a stall that exists, in every market', async ({
+    page,
+  }) => {
+    await freshDemo(page);
+    await page.goto('/#/pay');
+    const market = page.getByLabel('Market');
+    const stall = page.getByLabel('Stall number');
+    await expect(market.locator('option')).toHaveCount(3, { timeout: 60_000 });
+    const codes = await market
+      .locator('option')
+      .evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+    expect(codes.length).toBeGreaterThanOrEqual(3);
+    for (const code of codes) {
+      await market.selectOption(code);
+      const hint = (await page.locator('.hint').first().textContent()) as string;
+      const example = /like ([A-Z]\d+)/.exec(hint)?.[1];
+      expect(example, `a stall is named for ${code}`).toBeTruthy();
+      await stall.fill(example as string);
+      await page.getByRole('button', { name: 'See the fee' }).click();
+      await expect(page.getByText(/KES\s?\d/).first()).toBeVisible();
+      await expect(page.getByText('There is no such stall')).toHaveCount(0);
+      await page.reload();
+    }
+  });
+
   test('trader pays without a collector and gets a receipt with a code and a QR', async ({
     page,
   }) => {

@@ -43,8 +43,8 @@ All figures are lab measurements on one laptop, from the preview build; sources 
 
 | Measure                                  | Result                                                                                       |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Tests                                    | 179 on Node SQLite, the same 179 on sql.js; 98.4 % lines, 91.1 % branches                    |
-| End-to-end                               | 6 core flows on Chromium, Firefox and WebKit                                                 |
+| Tests                                    | 180 on Node SQLite, the same 180 on sql.js; 98.6 % lines, 91.1 % branches                    |
+| End-to-end                               | 7 core flows on Chromium, Firefox and WebKit                                                 |
 | axe (serious or critical)                | 0 across 56 view, width and theme runs                                                       |
 | Contrast                                 | 33 pairs in two themes, 0 below threshold                                                    |
 | Landing page transfer (gzip)             | 41 KB (shell JS 35 KB, CSS 5.5 KB); budget 150 KB shell, 300 KB first load                   |

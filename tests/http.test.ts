@@ -486,6 +486,19 @@ test('public: the pay page shows a fee and a trader’s first initial, and nothi
   assert.equal((await call('/api/public/quote?market=XXX&stall=A3')).res.status, 404);
 });
 
+test('public: the example stall offered for each market exists in that market', async () => {
+  const { call } = await web();
+  const list = (await call('/api/public/markets')).json.data as {
+    markets: { code: string; exampleStall: string | null }[];
+  };
+  assert.ok(list.markets.length >= 2);
+  for (const m of list.markets) {
+    assert.ok(m.exampleStall, `market ${m.code} has an example stall`);
+    const r = await call(`/api/public/quote?market=${m.code}&stall=${m.exampleStall}`);
+    assert.equal(r.res.status, 200, `${m.code} ${m.exampleStall} resolves`);
+  }
+});
+
 test('public: pay by prompt end to end with the token, then verify the receipt with no sign-in', async () => {
   const { w, call } = await web();
   const body = {

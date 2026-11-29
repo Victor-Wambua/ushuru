@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- The example under the stall box on the pay page now names a stall that exists in the chosen market, and updates when the market changes.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

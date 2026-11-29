@@ -85,7 +85,7 @@ That serves <http://localhost:4413>.
 npm run check
 ```
 
-That runs lint, Prettier, the type check and the unit and API tests (179 tests, on Node's SQLite). The rest of the CI commands:
+That runs lint, Prettier, the type check and the unit and API tests (180 tests, on Node's SQLite). The rest of the CI commands:
 
 ```bash
 npm run test:sqljs
@@ -111,9 +111,9 @@ Measured figures live in [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md); the raw outpu
 
 | Claim                                                             | Evidence                                                                                                                               | Label                 |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Money rules, ledger, receipts, closing, API and roles             | 179 tests on Node SQLite and the same 179 on sql.js; 98.4 % lines, 91.1 % branches (server and shared code)                            | Verified by script    |
+| Money rules, ledger, receipts, closing, API and roles             | 180 tests on Node SQLite and the same 180 on sql.js; 98.6 % lines, 91.1 % branches (server and shared code)                            | Verified by script    |
 | The receipt QR decodes to the verification link                   | A test decodes the rendered QR with an independent decoder (jsQR)                                                                      | Verified by script    |
-| Core flows, Reset, security headers, no third-party requests      | Playwright on Chromium, Firefox and WebKit (the 6 core flows and the security spec on each; the keyboard spec on Chromium and Firefox) | Verified by script    |
+| Core flows, Reset, security headers, no third-party requests      | Playwright on Chromium, Firefox and WebKit (the 7 core flows and the security spec on each; the keyboard spec on Chromium and Firefox) | Verified by script    |
 | No serious or critical accessibility violations                   | axe on 56 view, width and theme runs: 0 violations ([axe-results.json](docs/evidence/axe-results.json))                                | Verified by script    |
 | Colour contrast in both themes                                    | 33 pairs computed, 0 below threshold ([contrast.md](docs/evidence/contrast.md))                                                        | Verified by script    |
 | Lighthouse mobile on the landing page                             | 100 / 100 / 100 / 100 ([lighthouse-mobile.json](docs/evidence/lighthouse-mobile.json))                                                 | Verified by script    |

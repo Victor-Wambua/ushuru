@@ -129,7 +129,8 @@ export const S = {
     lead: 'Pick the market, enter your stall number and see the fee. A prompt goes to your phone only after you press Send.',
     market: 'Market',
     stall: 'Stall number',
-    stallHint: 'The letter and number on your stall, like A12.',
+    stallHint: (example: string | null) =>
+      `The letter and number on your stall${example ? `, like ${example}` : ''}.`,
     look: 'See the fee',
     notFound: 'There is no such stall in that market. Check the number on the stall itself.',
     stallFor: (no: string, section: string, initial: string | null) =>

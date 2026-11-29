@@ -30,7 +30,7 @@ interface Quote {
   }[];
 }
 interface Markets {
-  markets: { code: string; name: string }[];
+  markets: { code: string; name: string; exampleStall: string | null }[];
   providers: ProviderId[];
   allowScenarios: boolean;
   today: string;
@@ -119,6 +119,9 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
     forget();
   }
 
+  const exampleFor = (code: string): string | null =>
+    info.markets.find((m) => m.code === code)?.exampleStall ?? null;
+
   const lookup = buildForm({
     name: 'Find the stall',
     submitLabel: P.look,
@@ -135,7 +138,7 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
         name: 'stall',
         label: P.stall,
         required: true,
-        hint: P.stallHint,
+        hint: P.stallHint(exampleFor(query.get('market') ?? info.markets[0]?.code ?? '')),
         value: query.get('stall') ?? '',
         maxlength: 4,
         autocomplete: 'off',
@@ -157,6 +160,14 @@ export async function payPage(query: URLSearchParams): Promise<HTMLElement> {
     },
   });
   lookup.field('stall').input.setAttribute('autocapitalize', 'characters');
+  // The example under the stall box names a stall that exists in the market chosen.
+  const stallHint = lookup.field('stall').root.querySelector('.hint');
+  lookup.field('market').input.addEventListener('change', () => {
+    if (stallHint)
+      stallHint.textContent = P.stallHint(
+        exampleFor((lookup.field('market').input as HTMLSelectElement).value),
+      );
+  });
   replace(stage, lookup.el);
 
   function showQuote(q: Quote): void {

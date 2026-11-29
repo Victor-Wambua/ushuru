@@ -34,6 +34,7 @@ import { receiptById, verifyCode } from './domain/receipts.ts';
 import {
   getMarket,
   getStall,
+  exampleStallNo,
   listMarkets,
   marketByCode,
   scheduleRows,
@@ -743,7 +744,11 @@ export function createApp({
       'Too many requests. Wait a few minutes and try again.',
     );
     return ok(c, {
-      markets: listMarkets(db).map((m) => ({ code: m.code, name: m.name })),
+      markets: listMarkets(db).map((m) => ({
+        code: m.code,
+        name: m.name,
+        exampleStall: exampleStallNo(db, m.id),
+      })),
       providers: Object.keys(gateways),
       allowScenarios: config.allowScenarios,
       today: nairobiDate(now()),

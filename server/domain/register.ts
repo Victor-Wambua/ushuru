@@ -284,3 +284,12 @@ export function stateOn(facts: Facts, stall: StallRow, date: string): StallState
   const s = stallDayState(stallDay(facts, stall, date), date);
   return s === 'unpaid' && facts.inflight.has(stall.id) ? 'pending' : s;
 }
+
+/** A stall number that exists in the market, for the example under the pay form. The first stall of the first section. */
+export const exampleStallNo = (db: Db, marketId: number): string | null =>
+  get<{ no: string }>(
+    db,
+    `SELECT st.no AS no FROM stalls st JOIN sections se ON se.id = st.section_id
+     WHERE st.market_id = ? ORDER BY se.code, CAST(substr(st.no, 2) AS INTEGER) LIMIT 1`,
+    marketId,
+  )?.no ?? null;
