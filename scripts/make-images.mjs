@@ -23,32 +23,23 @@ for (const size of [192, 512]) {
   );
 }
 
-const sq = (label, kind) => {
-  const styles = {
-    paid: 'background:#0b6b52;border:3px solid #0b6b52;color:#fff',
-    late: 'border:3px solid #a1252b;color:#a1252b;background:repeating-linear-gradient(135deg,transparent 0 5px,#f8e1e1 5px 10px)',
-    due: 'border:6px double #0b6b52;color:#14201a;background:#fafcf8',
-    up: 'border:3px dashed #44524a;color:#44524a;background:#fafcf8',
-  };
-  return `<span style="display:inline-grid;place-items:center;width:46px;height:46px;border-radius:5px;font:700 21px system-ui;${styles[kind]}">${label}</span>`;
-};
-const social = `<!doctype html><html><body style="margin:0;width:1280px;height:640px;background:#f2f5f0;font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;color:#14201a;position:relative;overflow:hidden">
+const social = `<!doctype html><html><body style="margin:0;width:1280px;height:640px;background:#f6f2e9;font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;color:#1a1814;position:relative;overflow:hidden">
 <div style="position:absolute;left:72px;top:64px;display:flex;align-items:center;gap:20px">
   ${icon.replace('<svg ', '<svg width="84" height="84" ')}
-  <div style="font-size:64px;font-weight:700;letter-spacing:-0.02em">Ushuru <span style="color:#0b6b52"></span></div>
+  <div style="font-size:64px;font-weight:700;letter-spacing:-0.02em">Ush<span style="color:#17407f">uru</span></div>
 </div>
-<div style="position:absolute;left:72px;top:200px;width:660px;font-size:54px;line-height:1.14;font-weight:600">Buy now, pay a little at a time, with every date written down.</div>
-<div style="position:absolute;left:72px;top:430px;width:640px;font-family:system-ui,sans-serif;font-size:26px;line-height:1.4;color:#44524a">A deposit, a schedule, grace days, one capped late fee, and an honest view of who is behind. A demo with invented data.</div>
-<div style="position:absolute;left:72px;bottom:48px;font-family:ui-monospace,Menlo,monospace;font-size:22px;color:#44524a">TypeScript · Hono · SQLite in the browser · M-Pesa prompt</div>
-<div style="position:absolute;right:72px;top:104px;width:450px;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums">
-  <div style="font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:#44524a;border-bottom:2px solid #14201a;padding-bottom:8px">Phone, KES 18,600 in all</div>
-  <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap">${sq('D', 'paid')}${sq('1', 'paid')}${sq('2', 'paid')}${sq('3', 'late')}${sq('4', 'due')}${sq('5', 'up')}${sq('6', 'up')}</div>
-  <table style="width:100%;margin-top:26px;border-collapse:collapse;font-size:21px">
-    <tr><td style="padding:7px 0">Deposit today</td><td style="text-align:right">KES 3,600</td></tr>
-    <tr><td style="padding:7px 0">6 weekly instalments of</td><td style="text-align:right">KES 2,500</td></tr>
-    <tr><td style="padding:7px 0">Plan fee, flat</td><td style="text-align:right">KES 600</td></tr>
-    <tr><td style="padding:7px 0;border-top:2px solid #14201a"><b>Late fee, each</b></td><td style="text-align:right;border-top:2px solid #14201a"><b>KES 100, up to 500</b></td></tr>
+<div style="position:absolute;left:72px;top:200px;width:640px;font-size:54px;line-height:1.14;font-weight:600">A stall fee paid by M-Pesa, and a receipt anyone can check.</div>
+<div style="position:absolute;left:72px;top:440px;width:620px;font-family:system-ui,sans-serif;font-size:26px;line-height:1.4;color:#4a443a">One fee per stall per day. Cash listed until it is banked. Expected against collected, per market. A demo with invented data.</div>
+<div style="position:absolute;left:72px;bottom:48px;font-family:ui-monospace,Menlo,monospace;font-size:22px;color:#4a443a">TypeScript · Hono · SQLite in the browser · M-Pesa prompt</div>
+<div style="position:absolute;right:72px;top:84px;width:420px;background:#fffdf8;border:3px solid #1a1814;padding:24px;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums">
+  <div style="display:flex;justify-content:space-between;border-bottom:3px solid #1a1814;padding-bottom:10px"><b style="font:700 28px 'Iowan Old Style',Georgia,serif">Soko Kuu</b><span style="border:3px solid #17407f;color:#17407f;padding:2px 10px;font-weight:700;transform:rotate(-2deg)">DAILY FEE</span></div>
+  <table style="width:100%;border-collapse:collapse;margin-top:14px;font-size:21px">
+    <tr><td style="padding:6px 0;color:#4a443a">Receipt</td><td style="text-align:right">SKU-000412</td></tr>
+    <tr><td style="padding:6px 0;color:#4a443a">Stall</td><td style="text-align:right">A12, Vegetables</td></tr>
+    <tr><td style="padding:6px 0;color:#4a443a">Covers</td><td style="text-align:right">28 Nov 2026</td></tr>
+    <tr><td style="padding:6px 0;border-top:2px solid #1a1814"><b>Amount</b></td><td style="text-align:right;border-top:2px solid #1a1814"><b>KES 60</b></td></tr>
   </table>
+  <div style="display:flex;align-items:center;gap:18px;margin-top:18px"><div style="width:120px;height:120px;background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/24px 24px;border:6px solid #fff;outline:2px solid #1a1814"></div><div style="font:700 20px ui-monospace,Menlo,monospace;letter-spacing:.02em">SKU-000412<br>-7QH4K9XD</div></div>
 </div>
 </body></html>`;
 mkdirSync(new URL('../docs', import.meta.url).pathname, { recursive: true });

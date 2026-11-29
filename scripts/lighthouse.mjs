@@ -1,10 +1,10 @@
-// Lighthouse (mobile profile) on the built demo. Needs `npm run build` and `npm run preview` on :4271.
+// Lighthouse (mobile profile) on the built demo. Needs `npm run build` and `npm run preview` on :4413.
 // Usage: CHROME_PATH=... node scripts/lighthouse.mjs   (writes docs/evidence/lighthouse-mobile.json)
 import { chromium } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import lighthouse from 'lighthouse';
 
-const URL_BASE = process.env.BASE_URL ?? 'http://localhost:4271';
+const URL_BASE = process.env.BASE_URL ?? 'http://localhost:4413';
 const port = 9333;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
@@ -47,7 +47,7 @@ const failed = Object.values(lhr.audits)
   .map((a) => `${a.id}: ${a.score}`);
 const out = {
   measuredAt: new Date().toISOString(),
-  url: `${URL_BASE}/ (the sign-in page, the only page that needs no sign-in)`,
+  url: `${URL_BASE}/ (the landing page: it needs no sign-in and does not load the database engine)`,
   lighthouseVersion: lhr.lighthouseVersion,
   scores,
   audits,

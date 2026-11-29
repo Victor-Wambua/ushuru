@@ -1,11 +1,11 @@
 // Lab measurements for docs/ACCEPTANCE.md: bundle sizes, and load and interaction timing on a
 // throttled profile (CPU 4x slower, Slow 4G, then offline). Needs `npm run build` and a running
-// `npm run preview` on :4271. Usage: CHROME_PATH=... node scripts/measure.mjs
+// `npm run preview` on :4413. Usage: CHROME_PATH=... node scripts/measure.mjs
 import { chromium } from '@playwright/test';
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const URL_BASE = process.env.BASE_URL ?? 'http://localhost:4271';
+const URL_BASE = process.env.BASE_URL ?? 'http://localhost:4413';
 const exe = process.env.CHROME_PATH;
 
 // ---- bundle sizes ---------------------------------------------------------------------------------
@@ -28,21 +28,26 @@ const js = sized.filter((f) => f.name.endsWith('.js') && f.name !== 'sw.js');
 const css = sized.filter((f) => f.name.endsWith('.css'));
 const wasm = sized.filter((f) => f.name.endsWith('.wasm'));
 const html = sized.filter((f) => f.name === 'index.html');
+// The landing page needs only the shell chunk; the database engine chunk and the WebAssembly load on demand.
+const isEngine = (f) => /^assets\/runtime-/.test(f.name);
 const firstLoad = [
   ...html,
-  ...js,
+  ...js.filter((f) => !isEngine(f)),
   ...css,
-  ...wasm,
   ...sized.filter((f) => ['favicon.svg', 'manifest.webmanifest'].includes(f.name)),
 ];
 const bundle = {
-  shellJsGzip: sum(js, 'gzip'),
+  shellJsGzip: sum(
+    js.filter((f) => !isEngine(f)),
+    'gzip',
+  ),
+  engineJsGzip: sum(js.filter(isEngine), 'gzip'),
   shellJsRaw: sum(js, 'raw'),
   cssGzip: sum(css, 'gzip'),
   wasmGzip: sum(wasm, 'gzip'),
   htmlGzip: sum(html, 'gzip'),
-  firstLoadGzip: sum(firstLoad, 'gzip'),
-  firstLoadWithoutWasmGzip: sum(firstLoad, 'gzip') - sum(wasm, 'gzip'),
+  landingFirstLoadGzip: sum(firstLoad, 'gzip'),
+  afterEngineGzip: sum(firstLoad, 'gzip') + sum(js.filter(isEngine), 'gzip') + sum(wasm, 'gzip'),
 };
 
 // ---- timing ---------------------------------------------------------------------------------------
@@ -97,39 +102,43 @@ for (const [name, prof] of Object.entries(PROFILES)) {
   await observe(page);
   const t0 = Date.now();
   await page.goto(URL_BASE + '/', { waitUntil: 'commit' });
-  await page.getByRole('heading', { name: 'Sign in to the demo' }).waitFor();
-  const signInPainted = Date.now() - t0;
-  await page.waitForFunction(
-    () => performance.getEntriesByName('ush:data-ready').length > 0,
-    null,
-    { timeout: 120000 },
+  await page.getByRole('heading', { name: 'Pay a market stall fee, or check a receipt' }).waitFor();
+  const landingPainted = Date.now() - t0;
+  const landingTransfer = await page.evaluate(() =>
+    performance.getEntriesByType('resource').reduce((s, r) => s + (r.encodedBodySize || 0), 0),
   );
-  const demoReady = Date.now() - t0;
+  const landingVitals = await page.evaluate(() => ({
+    lcp: Math.round(window.__m.lcp),
+    cls: Number(window.__m.cls.toFixed(4)),
+  }));
+  // The engine loads when a screen needs data.
+  const tEngine = Date.now();
+  await page.getByRole('link', { name: 'Staff sign in' }).first().click();
+  await page.waitForFunction(() => performance.getEntriesByName('ush:data-ready').length > 0, null, { timeout: 180000 });
+  const engineReady = Date.now() - tEngine;
   const marks = await page.evaluate(() =>
-    Object.fromEntries(
-      performance.getEntriesByType('mark').map((m) => [m.name, Math.round(m.startTime)]),
-    ),
+    Object.fromEntries(performance.getEntriesByType('mark').map((m) => [m.name, Math.round(m.startTime)])),
   );
   const transfer = await page.evaluate(() =>
     performance.getEntriesByType('resource').reduce((s, r) => s + (r.encodedBodySize || 0), 0),
   );
   const tSign = Date.now();
-  await page.getByLabel('Username').fill('owner');
+  await page.getByLabel('Username').fill('zawadi');
   await page.getByLabel('PIN').fill('246810');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.locator('.glance').first().waitFor({ timeout: 120000 });
-  const signInToOverview = Date.now() - tSign;
+  await page.getByTestId('expected').waitFor({ timeout: 120000 });
+  const signInToDashboard = Date.now() - tSign;
   // navigate between screens: how long a tap takes to show the next screen
   const nav = [];
   for (const [name, heading] of [
-    ['Plans', 'Plans'],
-    ['New plan', 'New plan'],
-    ['Inbox', 'Inbox'],
-    ['Today', 'Today'],
+    ['Banking', 'Cash banking'],
+    ['To decide', 'Items for a person to decide'],
+    ['Set-up', 'Set-up'],
+    ['Dashboard', 'Expected against collected'],
   ]) {
     const t = Date.now();
     await page.getByRole('link', { name, exact: true }).first().click();
-    await page.getByRole('heading', { name: heading, level: 1 }).waitFor({ timeout: 60000 });
+    await page.getByRole('heading', { name: new RegExp(heading), level: 1 }).waitFor({ timeout: 60000 });
     nav.push(Date.now() - t);
   }
   await page.waitForTimeout(500);
@@ -139,13 +148,15 @@ for (const [name, prof] of Object.entries(PROFILES)) {
     inp: Math.round(window.__m.inp),
   }));
   results[name] = {
-    signInPaintedMs: signInPainted,
-    demoReadyMs: demoReady,
-    signInToOverviewMs: signInToOverview,
+    landingPaintedMs: landingPainted,
+    landingTransferBytes: landingTransfer,
+    landingVitals,
+    engineReadyAfterNavigationMs: engineReady,
+    signInToDashboardMs: signInToDashboard,
     screenChangeMs: nav,
     vitals,
     marks,
-    transferBytesFirstLoad: transfer,
+    transferBytesAfterEngine: transfer,
   };
   if (name === 'cpu4x-slow4g') {
     // offline: the service worker must already hold the app
@@ -164,7 +175,7 @@ for (const [name, prof] of Object.entries(PROFILES)) {
     });
     const t = Date.now();
     await page.reload({ waitUntil: 'commit' });
-    await page.locator('.who strong').waitFor({ timeout: 120000 });
+    await page.getByRole('button', { name: 'Sign out' }).waitFor({ timeout: 120000 });
     results.offlineReloadWithSessionMs = Date.now() - t;
   }
   await ctx.close();
