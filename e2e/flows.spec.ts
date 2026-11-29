@@ -28,6 +28,7 @@ test.describe('core flows (the guided path)', () => {
     await page.getByRole('button', { name: /^Unpaid/ }).click();
 
     // A prompt: the amount is shown and not editable; it says confirming before it says paid.
+    const mpesaBefore = await page.locator('.strip dd').nth(1).textContent();
     const prompted = await openFirstUnpaid(page);
     await expect(page.getByTestId('fee')).toContainText('KES');
     await expect(page.getByRole('dialog').getByRole('spinbutton')).toHaveCount(0);
