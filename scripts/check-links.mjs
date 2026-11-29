@@ -35,13 +35,13 @@ if (process.argv.includes('--online')) {
   ];
   for (const u of URLS) {
     let status = 0;
-    for (let attempt = 0; attempt < 3 && status !== 200; attempt += 1) {
+    for (let attempt = 0; attempt < 5 && status !== 200; attempt += 1) {
       try {
         status = (await fetch(u, { redirect: 'follow' })).status;
       } catch {
         status = 0;
       }
-      if (status !== 200) await new Promise((r) => setTimeout(r, 4000));
+      if (status !== 200) await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
     }
     console.log(`${status} ${u}`);
     if (status !== 200) problems.push(`${u} answered ${status}`);
