@@ -215,7 +215,12 @@ test.describe('core flows (the guided path)', () => {
     await expect(page.getByRole('button', { name: /^Unpaid/ })).not.toHaveText(before);
     await page.getByRole('button', { name: 'Details' }).click();
     await page.getByRole('button', { name: 'Reset demo' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Reset demo' }).click();
+    // The page clears its saved state, shows the home page and reloads; wait for the reload itself,
+    // or the next sign-in can start on the page that is about to be thrown away.
+    await Promise.all([
+      page.waitForEvent('load', { timeout: 60_000 }),
+      page.getByRole('dialog').getByRole('button', { name: 'Reset demo' }).click(),
+    ]);
     await expect(page.getByRole('heading', { name: HOME })).toBeVisible({ timeout: 60_000 });
     await signInAs(page, 'neema');
     await expect(page.getByRole('button', { name: /^Unpaid/ })).toHaveText(before);
