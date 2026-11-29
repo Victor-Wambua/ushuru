@@ -101,49 +101,25 @@
       "view": "round",
       "width": 320,
       "scheme": "light",
-      "violations": [
-        {
-          "id": "label-content-name-mismatch",
-          "impact": "serious",
-          "nodes": 21
-        }
-      ]
+      "violations": []
     },
     {
       "view": "round",
       "width": 320,
       "scheme": "dark",
-      "violations": [
-        {
-          "id": "label-content-name-mismatch",
-          "impact": "serious",
-          "nodes": 21
-        }
-      ]
+      "violations": []
     },
     {
       "view": "round",
       "width": 1440,
       "scheme": "light",
-      "violations": [
-        {
-          "id": "label-content-name-mismatch",
-          "impact": "serious",
-          "nodes": 21
-        }
-      ]
+      "violations": []
     },
     {
       "view": "round",
       "width": 1440,
       "scheme": "dark",
-      "violations": [
-        {
-          "id": "label-content-name-mismatch",
-          "impact": "serious",
-          "nodes": 21
-        }
-      ]
+      "violations": []
     },
     {
       "view": "endofday",
