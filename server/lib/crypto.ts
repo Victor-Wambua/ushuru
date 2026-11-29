@@ -80,3 +80,36 @@ export async function verifySecret(secret: string, stored: string): Promise<bool
   const salt = Uint8Array.from(saltHex.match(/../g) ?? [], (h) => parseInt(h, 16));
   return safeEqual(await derive(secret, salt, iterations), hashHex);
 }
+
+const hexBytes = (h: string): Uint8Array =>
+  Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
+
+/** A purpose-bound key from the one secret, so a leak of one use does not hand over the others. */
+export async function deriveHex(secret: string, purpose: string): Promise<string> {
+  if (secret.length < 16) throw new Error('The server secret is missing or too short');
+  return hmacHex(secret, `ushuru:${purpose}`);
+}
+
+/** AES-256-GCM with a fresh random nonce. Output is `nonce.ciphertext`, both hex. */
+export async function encryptText(keyHex: string, plain: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', hexBytes(keyHex) as BufferSource, 'AES-GCM', false, ['encrypt']);
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const body = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, enc.encode(plain) as BufferSource);
+  return `${hex(nonce)}.${hex(body)}`;
+}
+
+export async function decryptText(keyHex: string, stored: string): Promise<string | null> {
+  const [n, c] = stored.split('.');
+  if (!n || !c) return null;
+  try {
+    const key = await crypto.subtle.importKey('raw', hexBytes(keyHex) as BufferSource, 'AES-GCM', false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: hexBytes(n) as BufferSource },
+      key,
+      hexBytes(c) as BufferSource,
+    );
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}

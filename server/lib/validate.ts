@@ -87,6 +87,8 @@ export function date(o: Obj, key: string, opts: { optional?: boolean } = {}): st
   return v;
 }
 
+export const isDateText = (s: unknown): s is string => isDate(s);
+
 export function period(o: Obj, key: string): string {
   const v = o[key];
   if (!isPeriod(v)) throw badRequest('Use a month like 2026-11.', key);
